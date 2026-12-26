@@ -104,3 +104,7 @@ How the code is put together, and the rules it keeps, is in [CLAUDE.md](CLAUDE.m
 ## Built with
 
 [PDFium](https://pdfium.googlesource.com/pdfium/) through [EmbedPDF](https://www.embedpdf.com), [pdf-lib](https://github.com/cantoo-scribe/pdf-lib), [Svelte](https://svelte.dev) and [Tauri](https://tauri.app). The letters are Archivo Narrow, under the SIL Open Font License (`src/ui/archivo-narrow.LICENSE.txt`).
+
+## Licence
+
+Lantern PDF is free software under the [MIT licence](LICENSE). The font and the parts listed above keep their own licences.
