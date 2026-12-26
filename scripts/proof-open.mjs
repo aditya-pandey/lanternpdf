@@ -1,0 +1,252 @@
+// Opens and drops files the way macOS does, into the finished Mac app: node scripts/proof-open.mjs
+// Build the app first. Works on a copy with a name and a storage of its own, in a window nobody sees, and clears it away.
+// Leaves two pictures of the real window in fixtures/out.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { resolve } from 'node:path';
+
+const id = 'app.lanternpdf.opentest';
+const out = resolve('fixtures/out/open');
+const app = resolve('src-tauri/target/release/bundle/macos/Lantern PDF.app');
+const copy = `${out}/Lantern PDF Test.app`;
+const talk = `${out}/talk`;
+const samples = resolve('fixtures/out/samples');
+const lsregister = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
+const sh = (cmd, ...args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const clear = () => {
+  try { sh(lsregister, '-u', copy); } catch {}
+  for (const f of [out, `${homedir()}/Library/WebKit/${id}`, `${homedir()}/Library/Caches/${id}`]) rmSync(f, { recursive: true, force: true });
+};
+
+clear();
+mkdirSync(talk, { recursive: true });
+if (!existsSync(`${samples}/Lease agreement.pdf`)) sh('node', 'fixtures/samples.mjs');
+sh('clang', '-dynamiclib', '-fobjc-arc', '-framework', 'AppKit', '-framework', 'WebKit', '-o', `${out}/helper.dylib`, 'scripts/proof-open.m');
+sh('ditto', app, copy);
+sh('plutil', '-replace', 'CFBundleIdentifier', '-string', id, `${copy}/Contents/Info.plist`);
+// Without the hardened runtime, because the finished app rightly refuses to load the helper.
+sh('codesign', '--force', '--sign', '-', copy);
+
+let asked = 0;
+let pid = 0;
+async function ask(what) {
+  const n = ++asked;
+  writeFileSync(`${talk}/${n}.tmp`, JSON.stringify(what));
+  renameSync(`${talk}/${n}.tmp`, `${talk}/${n}.json`);
+  for (let i = 0; i < 400; i++) {
+    if (existsSync(`${talk}/${n}.out`)) {
+      const { value } = JSON.parse(readFileSync(`${talk}/${n}.out`, 'utf8'));
+      if (typeof value === 'string' && value.startsWith('ERROR')) throw new Error(value);
+      return value;
+    }
+    await wait(25);
+  }
+  throw new Error(`the app did not answer ${JSON.stringify(what)}`);
+}
+const js = (code) => ask({ do: 'js', code });
+const order = () => js(`return [...document.querySelectorAll('.cell .label, .cut')].map((e) => e.matches('.cut') ? '/' : e.textContent.replace(/\\s/g, '')).join(' ')`);
+const sources = () => js(`return [...document.querySelectorAll('.sources .name')].map((e) => e.textContent)`);
+const problems = () => js(`return [...document.querySelectorAll('.problems p')].map((e) => e.textContent)`);
+/** Only what a person could press: the table under the reader has some of the same buttons. */
+const press = (name) => js(`const b = [...document.querySelectorAll('button')].find((b) => !b.closest('[inert]') && (b.getAttribute('aria-label') ?? b.textContent).trim() === ${JSON.stringify(name)}); b.click(); return b.textContent`);
+async function until(what, look, right) {
+  let last;
+  for (let i = 0; i < 100; i++) {
+    last = await look();
+    if (right(last)) return last;
+    await wait(100);
+  }
+  assert.fail(`waited for ${what}, got ${JSON.stringify(last)}; problems: ${JSON.stringify(await problems())}`);
+}
+const has = (n) => until(`${n} files`, sources, (all) => all.length === n);
+/** How many files there should be by now. Steps may fail without dragging the next ones along. */
+const more = async (n, work) => { const before = (await sources()).length; await work(); return has(before + n); };
+/** Through Launch Services, exactly like "Open with" in Finder. */
+const open = (files, first = false) => sh('open', '-g', ...(first ? ['-n', '--env', `DYLD_INSERT_LIBRARIES=${out}/helper.dylib`, '--env', `LP_DIR=${talk}`] : []), '-a', copy, ...files);
+async function start(files) {
+  asked = 0;
+  rmSync(talk, { recursive: true, force: true });
+  mkdirSync(talk);
+  open(files, true);
+  await until('the page', () => js(`return !!document.querySelector('.home, .view, .reader')`), Boolean);
+  pid = Number(sh('pgrep', '-f', `${copy}/Contents/MacOS/lantern-pdf`).trim());
+}
+async function quit() {
+  await ask({ do: 'quit' });
+  for (let i = 0; i < 100; i++) { try { process.kill(pid, 0); } catch { pid = 0; return; } await wait(50); }
+  assert.fail('the app did not quit');
+}
+/** A single PDF is read. Resolves once its first page is drawn, with its name. */
+const reads = (name) => until(`${name} to be read`, () => js(`return document.querySelector('.reader .drawn') ? document.querySelector('.reader').getAttribute('aria-label') : null`), (now) => now === name);
+const close = async () => { await press('Close'); await until('the reader to go', () => js(`return !document.querySelector('.reader')`), Boolean); };
+/** Whether a page is whole in view. */
+const inSight = (label) => js(`const v = document.querySelector('.view').getBoundingClientRect(); const c = [...document.querySelectorAll('[data-page]')].find((e) => e.textContent.replace(/\\s/g, '') === '${label}'); if (!c) return false; const b = c.getBoundingClientRect(); return b.top >= v.top - 1 && b.bottom <= v.bottom + 1`);
+
+let failed = false;
+const step = async (name, work) => {
+  try { console.log('ok  ', name, '|', (await work()) ?? ''); } catch (error) { failed = true; console.log('FAIL', name, '|', error.message.split('\n').slice(0, 6).join(' ')); }
+};
+const odd = `${out}/Zürich #2 100% (final)?.PDF`;
+const strange = `${out}/notes.txt`;
+const broken = `${out}/broken.pdf`;
+const folder = `${out}/Receipts`;
+mkdirSync(folder);
+copyFileSync(`${samples}/Site plans.pdf`, odd);
+writeFileSync(strange, 'words');
+writeFileSync(broken, 'not a pdf at all');
+const file = (name) => `${samples}/${name}`;
+
+try {
+  await step('the app is sealed, under its own name', () => {
+    sh('codesign', '--verify', '--deep', '--strict', app);
+    assert.equal(sh('plutil', '-extract', 'CFBundleIdentifier', 'raw', `${app}/Contents/Info.plist`).trim(), 'app.lanternpdf.desktop');
+  });
+
+  await step('macOS offers the app for PDF, JPEG and PNG, and it is not the one that opens them on a double click', () => {
+    if (/^(\/private)?\/tmp\//.test(app)) return 'not checked: macOS never offers an app from a temporary folder';
+    // macOS learns of an app when somebody first sees it in Finder. A fresh build has not been seen yet.
+    sh(lsregister, app);
+    writeFileSync(`${out}/who.swift`, `import AppKit; import UniformTypeIdentifiers
+      let ws = NSWorkspace.shared
+      for t in [UTType.pdf, .jpeg, .png] { print(ws.urlsForApplications(toOpen: t).contains { $0.path == CommandLine.arguments[1] }, ws.urlForApplication(toOpen: t)?.lastPathComponent ?? "none") }`);
+    const all = sh('swift', `${out}/who.swift`, app).trim().split('\n');
+    assert.ok(all.every((l) => l.startsWith('true ') && !l.includes('Lantern PDF')), all.join('; '));
+    return `these stay: ${all.map((l) => l.slice(5)).join(', ')}`;
+  });
+
+  await step('Open with starts the app with four files, in order, and names the one it cannot take', async () => {
+    await start([file('Lease agreement.pdf'), odd, file('Site photo.jpg'), strange]);
+    assert.deepEqual(await has(3), ['Lease agreement.pdf', 'Zürich #2 100% (final)?.PDF', 'Site photo.jpg']);
+    assert.deepEqual(await problems(), ['notes.txt: not a PDF, JPEG or PNG.']);
+    return order();
+  });
+
+  await step('one PDF opened while the app runs is read. The table and the earlier message stay', async () => {
+    const before = await sources();
+    open([file('Harbour guide.pdf')]);
+    await reads('Harbour guide.pdf');
+    assert.equal((await problems()).length, 1);
+    await ask({ do: 'picture', to: `${out}/../mac-reader.png` });
+    await close();
+    assert.deepEqual(await sources(), before);
+  });
+
+  await step('a photo opened while the app runs is shown on the table', async () => {
+    await more(1, () => open([file('Site photo.jpg')]));
+    await until('the new page in view', () => inSight('D1'), Boolean);
+    assert.equal((await problems()).length, 1);
+  });
+
+  await step('a window in the Dock comes back when a file is opened', async () => {
+    await ask({ do: 'window', put: 'away' });
+    await until('the window to go', () => ask({ do: 'window' }), (w) => w.away);
+    open([file('Site plans.pdf')]);
+    await reads('Site plans.pdf');
+    await until('the window to come back', () => ask({ do: 'window' }), (w) => !w.away);
+    await more(1, () => press('Arrange'));
+  });
+
+  await step('a file that came from the internet opens too, and is not changed', async () => {
+    const loaded = `${out}/Downloaded.pdf`;
+    copyFileSync(file('Site plans.pdf'), loaded);
+    sh('xattr', '-w', 'com.apple.quarantine', '0083;00000000;Safari;', loaded);
+    const before = [sh('xattr', '-l', loaded), readFileSync(loaded).toString('base64')];
+    open([loaded]);
+    await reads('Downloaded.pdf');
+    await close();
+    await more(1, () => ask({ do: 'drag', files: [loaded] }));
+    assert.ok(readFileSync(loaded).toString('base64') === before[1], 'the file itself changed');
+    const marks = (text) => [...text.matchAll(/^([\w.]+)(\(\d+\))?:/gm)].map((m) => m[1]).join(' ');
+    const after = sh('xattr', '-l', loaded);
+    const clean = file('Site plans.pdf');
+    assert.ok(!sh('xattr', clean).includes('quarantine'), 'opening a file marked it as coming from the internet');
+    return `marks before: ${marks(before[0])}; after: ${marks(after)}`;
+  });
+
+  await step('the window takes files dragged from Finder, wherever they are dropped', async () => {
+    const { types, hit, bar } = await ask({ do: 'window' });
+    assert.deepEqual(bar, [], 'the title bar would swallow a file');
+    await wait(5000);
+    assert.ok(hit, 'something else lies over the page');
+    assert.ok(types.some((t) => /file-url|NSFilenames/.test(t)), types.join(', '));
+    await more(2, async () => {
+      const drag = await ask({ do: 'drag', files: [file('Site plans.pdf'), file('Site photo.jpg')] });
+      assert.deepEqual([drag.over, drag.took, drag.operation], ['Drop to add at the end', true, 1]);
+    });
+    await more(1, () => ask({ do: 'drag', old: [file('Invoice 0419.pdf')] }));
+    assert.equal(await js(`return !!document.querySelector('.over')`), false, 'the sign went away');
+    assert.deepEqual(await problems(), [], 'an old message goes once something new is dropped');
+  });
+
+  await step('a drag that leaves again changes nothing', async () => {
+    const before = (await sources()).length;
+    const { over } = await ask({ do: 'drag', files: [file('Site plans.pdf')], leave: true });
+    assert.equal(over, 'Drop to add at the end');
+    await until('the sign to go', () => js(`return !document.querySelector('.over')`), Boolean);
+    await wait(300);
+    assert.equal((await sources()).length, before);
+  });
+
+  await step('folders and things that are not files say what to do', async () => {
+    const before = (await sources()).length;
+    await ask({ do: 'drag', files: [folder] });
+    await until('a message', problems, (p) => /folder/.test(p[0]));
+    const { over } = await ask({ do: 'drag', promise: true });
+    assert.equal(over, null, 'no sign that it can be dropped');
+    const said = await until('a message', problems, (p) => p.length === 2 && /not a file yet/.test(p[1]));
+    assert.equal((await sources()).length, before);
+    return said.join(' / ');
+  });
+
+  await step('a second drop straight after a bad one does not hide what went wrong', async () => {
+    await wait(5000);
+    await more(2, () => Promise.all([ask({ do: 'drag', files: [broken, file('Lease agreement.pdf')] }), ask({ do: 'drag', files: [file('Site photo.jpg')] })]));
+    assert.match((await problems()).join(), /broken\.pdf/);
+    return problems();
+  });
+
+  await step('after quitting, a double click on a PDF goes straight to reading, and the last table is still there', async () => {
+    const before = await sources();
+    await wait(500);
+    await quit();
+    await start([odd]);
+    await reads('Zürich #2 100% (final)?.PDF');
+    await until('the last table', sources, (now) => now.length === before.length);
+    await press('Arrange');
+    assert.deepEqual(await has(before.length + 1), [...before, 'Zürich #2 100% (final)?.PDF']);
+    await until('the new page in view', () => inSight(`${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[before.length]}1`), Boolean);
+    await wait(400);
+    await ask({ do: 'picture', to: `${out}/../mac-table.png` });
+  });
+
+  await step('a file opened while a page is up close puts the page away and shows the new one', async () => {
+    await js(`document.querySelector('[data-page]').focus()`);
+    await js(`document.querySelector('[data-page]').dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true }))`);
+    await until('the page up close', () => js(`return !!document.querySelector('.loupe')`), Boolean);
+    const all = await more(1, () => open([file('Site photo.jpg')]));
+    await until('the table', () => js(`return !document.querySelector('.loupe')`), Boolean);
+    await until('the new page in view', () => inSight(`${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[all.length - 1]}1`), Boolean);
+  });
+
+  await step('sixty files opened at once', async () => {
+    await press('Clear the table');
+    await wait(100);
+    await press('Clear the table');
+    await until('the home screen', () => js(`return !!document.querySelector('.home')`), Boolean);
+    await wait(700);
+    await ask({ do: 'picture', to: `${out}/../mac-home.png` });
+    const many = Array.from({ length: 60 }, (_, i) => `${out}/${String(i + 1).padStart(2, '0')}.pdf`);
+    for (const f of many) copyFileSync(file('Invoice 0419.pdf'), f);
+    open(many);
+    assert.deepEqual(await has(60), many.map((f) => f.split('/').pop()));
+    await quit();
+  });
+} finally {
+  if (pid) try { process.kill(pid); } catch {}
+  await wait(300);
+  clear();
+}
+process.exit(failed ? 1 : 0);

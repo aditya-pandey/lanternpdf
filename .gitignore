@@ -1,0 +1,27 @@
+node_modules
+dist
+dist-*
+src-tauri/target
+src-tauri/gen
+fixtures/out
+.DS_Store
+release
+*.apk
+*.log
+android-tools/
+__pycache__/
+
+# Keys and local settings never belong in here
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pem
+*.p8
+*.key
+.env
+.env.*
+.claude/
+.playwright-mcp/
+.vscode/
+.idea/

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Lantern PDF: the logo in use</title>
+<style>
+  :root { --v: #5B17F2; --y: #FFC91F; --o: #FF8A1F; --i: #14181B; --pale: #F0EBFF }
+  * { margin: 0; box-sizing: border-box }
+  body { width: 1600px; padding: 28px; background: #fff; font: 500 20px/1.35 -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--i) }
+  main { display: grid; grid-template-columns: repeat(12, 1fr); gap: 20px }
+  section { position: relative; overflow: hidden; border-radius: 36px; display: grid; place-items: center }
+  img { display: block }
+  .tag { position: absolute; left: 28px; bottom: 22px; font-size: 18px; opacity: .8 }
+  .hero { grid-column: 1 / -1; height: 600px; background: var(--v) }
+  .hero .big { position: absolute; width: 1500px; right: -450px; top: -420px }
+  .hero .logo { position: relative; width: 1010px }
+  .phone { grid-column: span 4; height: 500px; background: var(--y) }
+  .phone .body { position: absolute; top: 56px; width: 292px; height: 600px; border-radius: 52px; background: var(--i); padding: 11px }
+  .phone .screen { height: 100%; border-radius: 42px; background: #35208F; padding: 64px 22px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 18px; align-content: start }
+  .phone .app { text-align: center; font-size: 11px; line-height: 1.2; color: #fff; white-space: nowrap }
+  .phone .app b { display: block; aspect-ratio: 1; border-radius: 17px; background: #ffffff2e; margin-bottom: 25px }
+  .phone .app img { width: 100%; margin-bottom: 7px }
+  .phone .app.big { grid-row: 2; grid-column: 2 }
+  .browser { grid-column: span 8; height: 500px; background: var(--pale); place-items: start center }
+  .window { margin-top: 56px; width: 860px; height: 520px; border-radius: 18px; background: #fff; box-shadow: 0 24px 60px #2a0b7a33; overflow: hidden }
+  .tabs { height: 52px; background: #DAD2F2; display: flex; align-items: end; padding: 0 18px; gap: 10px }
+  .tabs i { width: 13px; height: 13px; border-radius: 50%; background: #B9ACE0; margin-bottom: 19px }
+  .tabs span { margin-left: 14px; height: 40px; width: 220px; border-radius: 12px 12px 0 0; background: #fff; display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 15px }
+  .bar { padding: 26px 34px; display: flex; justify-content: space-between; align-items: center }
+  .bar img { height: 40px }
+  .bar b { background: var(--v); color: #fff; border-radius: 99px; padding: 11px 24px; font-size: 17px; font-weight: 600 }
+  .pages { margin: 0 34px; border-radius: 20px; background: var(--pale); height: 300px; padding: 34px 44px; display: flex; gap: 32px }
+  .pages svg { width: 150px; height: 200px; flex: none }
+  .dock { grid-column: span 6; height: 360px; background: linear-gradient(135deg, #1D1446, #5B17F2 130%) }
+  .dock div { display: flex; gap: 18px; padding: 16px 18px; border-radius: 32px; background: #ffffff26; align-items: center }
+  .dock b { width: 82px; height: 82px; border-radius: 21px; background: #ffffff30 }
+  .dock img { width: 88px }
+  .sticker { grid-column: span 3; height: 360px; background: var(--o) }
+  .sticker div { width: 236px; height: 236px; border-radius: 50%; background: var(--v); border: 11px solid #fff; display: grid; place-items: center; box-shadow: 0 10px 24px #7a350040 }
+  .sticker img { width: 172px }
+  .pattern { grid-column: span 3; height: 360px; background: var(--v) }
+  .pattern svg { position: absolute; inset: 0; width: 100%; height: 100% }
+  .colour { height: 210px; color: #fff; place-items: end start; padding: 24px 28px }
+  .colour p { font-size: 17px; line-height: 1.4 } .colour strong { display: block; font-size: 24px; font-weight: 700 }
+  .one { grid-column: span 4; height: 250px } .one img { width: 370px }
+  .small { grid-column: 1 / -1; height: 270px; background: #F4F4F7; grid-auto-flow: column; justify-content: space-evenly; align-items: end; padding: 38px 60px 34px }
+  .small figure { display: grid; justify-items: center; gap: 14px; font-size: 16px; color: #555B62 }
+  .small .px { image-rendering: pixelated }
+</style>
+<main>
+  <section class="hero">
+    <svg class="big" viewBox="0 0 256 256"><path fill="#6322FA" d="M75 74 L35 114 V152 L75 192 Z M181 74 L221 114 V152 L181 192 Z M84 74 H126 V120 H172 V192 H84 Z M134 74 V112 H172 Z M84 201 H172 L154 219 H102 Z"/></svg>
+    <img class="logo" src="../logo/svg/lantern-pdf-horizontal-color-on-violet.svg" alt="">
+  </section>
+
+  <section class="phone"><div class="body"><div class="screen">
+    <div class="app"><b></b></div><div class="app"><b></b></div><div class="app"><b></b></div>
+    <div class="app"><b></b></div><div class="app big"><img src="../icons/source/app-icon.svg" alt="">Lantern PDF</div><div class="app"><b></b></div>
+    <div class="app"><b></b></div><div class="app"><b></b></div><div class="app"><b></b></div>
+    <div class="app"><b></b></div><div class="app"><b></b></div><div class="app"><b></b></div>
+  </div></div></section>
+
+  <section class="browser"><div class="window">
+    <div class="tabs"><i></i><i></i><i></i><span><img src="../icons/source/icon-16.svg" width="16" alt="">Lantern PDF</span></div>
+    <div class="bar"><img src="../logo/svg/lantern-pdf-horizontal-small-color.svg" alt=""><b>Open a PDF</b></div>
+    <div class="pages" id="pages"></div>
+  </div></section>
+
+  <section class="dock"><div><b></b><b></b><img src="../icons/source/app-icon.svg" alt=""><b></b><b></b></div></section>
+  <section class="sticker"><div><img src="../logo/svg/lantern-pdf-symbol-color-on-violet.svg" alt=""></div></section>
+  <section class="pattern"><svg id="pattern" viewBox="0 0 380 360" preserveAspectRatio="xMidYMid slice"></svg></section>
+
+  <section class="colour" style="grid-column: span 4; background: var(--v)"><p><strong>Lantern violet</strong>#5B17F2<br>91 23 242</p></section>
+  <section class="colour" style="grid-column: span 2; background: var(--y); color: var(--i)"><p><strong>Light</strong>#FFC91F<br>255 201 31</p></section>
+  <section class="colour" style="grid-column: span 2; background: var(--o); color: var(--i)"><p><strong>Glow</strong>#FF8A1F<br>255 138 31</p></section>
+  <section class="colour" style="grid-column: span 2; background: #fff; color: var(--i); box-shadow: inset 0 0 0 2px #DEDEE6"><p><strong>Paper</strong>#FFFFFF<br>255 255 255</p></section>
+  <section class="colour" style="grid-column: span 2; background: var(--i)"><p><strong>Ink</strong>#14181B<br>20 24 27</p></section>
+
+  <section class="one" style="background: #fff; box-shadow: inset 0 0 0 2px #DEDEE6"><img src="../logo/svg/lantern-pdf-horizontal-black.svg" alt=""></section>
+  <section class="one" style="background: var(--i)"><img src="../logo/svg/lantern-pdf-horizontal-color-on-dark.svg" alt=""></section>
+  <section class="one" style="background: var(--y)"><img src="../logo/svg/lantern-pdf-horizontal-violet.svg" alt=""></section>
+
+  <section class="small">
+    <figure><img src="../icons/source/app-icon.svg" width="140" alt="">140 px</figure>
+    <figure><img src="../icons/source/app-icon.svg" width="64" alt="">64 px</figure>
+    <figure><img src="../icons/source/app-icon.svg" width="48" alt="">48 px</figure>
+    <figure><img src="../icons/source/icon-32.svg" width="32" alt="">32 px</figure>
+    <figure><img src="../icons/source/icon-24.svg" width="24" alt="">24 px</figure>
+    <figure><img src="../icons/source/icon-16.svg" width="16" alt="">16 px</figure>
+    <figure><img src="../icons/source/icon-16.svg" width="140" alt="">the 16 px drawing, enlarged</figure>
+  </section>
+</main>
+<script>
+  // Pages in the window, one of them with the folded corner of the logo
+  const lines = (n, y = 44) => Array.from({ length: n }, (_, i) => `<rect x="20" y="${y + i * 18}" width="${[110, 96, 110, 70, 104, 88, 110][i % 7]}" height="7" rx="3.5" fill="#D9D3EC"/>`).join('')
+  const sheet = (inner) => `<svg viewBox="0 0 150 200"><path fill="#fff" d="M4 0 H146 a4 4 0 0 1 4 4 V196 a4 4 0 0 1 -4 4 H4 a4 4 0 0 1 -4 -4 V4 a4 4 0 0 1 4 -4 Z"/>${inner}</svg>`
+  document.getElementById('pages').innerHTML = sheet(`<rect x="20" y="22" width="60" height="11" rx="5" fill="#5B17F2"/>${lines(7, 52)}`)
+    + sheet(`<rect x="20" y="22" width="110" height="70" rx="6" fill="#FFC91F"/>${lines(4, 110)}`)
+    + sheet(`${lines(8, 24)}`) + sheet(`<rect x="20" y="22" width="44" height="11" rx="5" fill="#FF8A1F"/>${lines(3, 52)}<rect x="20" y="114" width="110" height="60" rx="6" fill="#EAE4FF"/>`)
+  // A pattern from the parts of the lantern
+  const Y = '#FFC91F', O = '#FF8A1F', W = '#FFFFFF', L = '#7A44FF'
+  const parts = { left: 'M52 8 L20 40 V56 L52 88 Z', right: 'M44 8 L76 40 V56 L44 88 Z', fold: 'M20 20 L76 76 H20 Z', page: 'M22 14 H50 V40 H76 V84 H22 Z M56 14 L76 34 H56 Z' }
+  const rows = [['left', Y], ['page', W], ['right', O], ['fold', L], ['fold', O], ['left', L], ['page', L], ['right', Y], ['page', W], ['right', L], ['fold', Y], ['left', O], ['right', L], ['left', Y], ['page', W], ['right', O]]
+  document.getElementById('pattern').innerHTML = rows.map(([p, c], i) => `<path fill="${c}" transform="translate(${i % 4 * 95} ${Math.floor(i / 4) * 88 - 1})" d="${parts[p]}"/>`).join('')
+</script>
+</html>

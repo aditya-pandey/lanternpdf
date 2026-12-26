@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No permission at all: not the network, not the camera (the phone's own camera app takes the photo), not storage. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.lanternpdf">
+  <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+  <application
+      android:label="${label}"
+      android:icon="@mipmap/icon"
+      android:theme="@style/App"
+      android:allowBackup="false"
+      android:fullBackupContent="false"
+      android:dataExtractionRules="@xml/keep_here"
+      android:enableOnBackInvokedCallback="true"
+      android:usesCleartextTraffic="false"
+      android:supportsRtl="false">
+
+    <!-- WebView would otherwise report how it runs, and ask Google about addresses. -->
+    <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+    <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
+
+    <activity
+        android:name="app.lanternpdf.MainActivity"
+        android:exported="true"
+        android:launchMode="singleTask"
+        android:taskAffinity=""
+        android:windowSoftInputMode="adjustResize"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection|colorMode|touchscreen|fontWeightAdjustment|grammaticalGender|assetsPaths">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" />
+        <data android:mimeType="application/pdf" />
+        <data android:mimeType="application/x-pdf" />
+        <data android:mimeType="image/*" />
+      </intent-filter>
+      <!-- Many PDFs come without their type. Only the address tells them from everything else. -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" android:host="*" android:mimeType="application/octet-stream" />
+        <data android:pathPattern=".*\\.pdf" />
+        <data android:pathPattern=".*\\..*\\.pdf" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="application/pdf" />
+        <data android:mimeType="application/x-pdf" />
+        <data android:mimeType="application/octet-stream" />
+        <data android:mimeType="image/*" />
+      </intent-filter>
+    </activity>
+
+    <!-- Closed to everyone. Another app can open one file here while it holds a grant for exactly that one. -->
+    <provider
+        android:name="app.lanternpdf.Lent"
+        android:authorities="${id}.lent"
+        android:exported="false"
+        android:grantUriPermissions="true" />
+  </application>
+</manifest>

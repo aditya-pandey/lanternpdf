@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Lantern PDF: how to use the logo</title>
+<style>
+  @page { size: A4; margin: 0 }
+  :root { --v: #5B17F2; --y: #FFC91F; --o: #FF8A1F; --i: #14181B }
+  * { margin: 0; box-sizing: border-box }
+  body { width: 794px; background: #fff; height: 1123px; padding: 34px 42px 0; font: 12px/1.42 -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--i); -webkit-print-color-adjust: exact }
+  header { background: var(--v); color: #fff; margin: -34px -42px 16px; padding: 20px 42px 19px; display: flex; justify-content: space-between; align-items: center }
+  header img { width: 290px } header p { width: 330px; font-size: 13.5px; line-height: 1.4 }
+  h2 { font-size: 15px; margin: 0 0 7px; color: var(--v) }
+  section { margin-bottom: 15px }
+  table { width: 100%; border-collapse: collapse } td { padding: 4px 10px 4px 0; border-top: 1px solid #E4E1EE; vertical-align: middle } td:first-child { width: 196px; font-weight: 600 }
+  code { font: 10.5px ui-monospace, Menlo, monospace; background: #F2EFFC; border-radius: 4px; padding: 1px 4px; white-space: nowrap }
+  .row { display: flex; gap: 12px } .row > div { flex: 1; min-width: 0 }
+  .card { border-radius: 12px; height: 74px; display: grid; place-items: center; margin-bottom: 5px } .line { box-shadow: inset 0 0 0 1px #DEDEE6 }
+  .card img { width: 158px; height: auto } .card img.tall { width: 84px }
+  .chip { border-radius: 12px; padding: 12px 12px 9px; font-size: 10.5px; line-height: 1.4 } .chip b { font-size: 12.5px; display: block }
+  .sizes td { padding: 3.5px 6px 3.5px 0 } .sizes td:first-child { width: 172px; font-weight: 400 }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 26px }
+  .space { position: relative; height: 112px; border-radius: 12px; background: #F2EFFC; display: grid; place-items: center }
+  .space div { padding: 11.3px; background: repeating-linear-gradient(45deg, #CDBEFA 0 1.5px, #fff 1.5px 6px) } .space span { display: block; background: #fff } .space img { height: 68px; display: block }
+  .bad .card { background: #F4F4F7; height: 58px; overflow: hidden } .bad p { text-align: center } .bad img { width: 118px }
+  ul { padding-left: 15px } li { margin-bottom: 3px }
+</style>
+<header><img src="../logo/svg/lantern-pdf-horizontal-color-on-violet.svg" alt="Lantern PDF"><p>A lantern folded from paper. Its front is a page with a folded corner. The page is always the brightest part.</p></header>
+
+<section>
+  <h2>Which file to use</h2>
+  <div class="row" style="margin-bottom: 9px">
+    <div><div class="card line"><img src="../logo/svg/lantern-pdf-horizontal-color.svg" alt=""></div><code>horizontal-color</code></div>
+    <div><div class="card" style="background: var(--i)"><img src="../logo/svg/lantern-pdf-horizontal-color-on-dark.svg" alt=""></div><code>horizontal-color-on-dark</code></div>
+    <div><div class="card" style="background: var(--v)"><img src="../logo/svg/lantern-pdf-horizontal-color-on-violet.svg" alt=""></div><code>horizontal-color-on-violet</code></div>
+    <div style="flex: .62"><div class="card line"><img class="tall" src="../logo/svg/lantern-pdf-stacked-color.svg" alt=""></div><code>stacked-color</code></div>
+  </div>
+  <table>
+    <tr><td>Website, app, documents</td><td><code>logo/svg</code> for screens, <code>logo/png</code> for Word and slides. Page headers: <code>horizontal-small</code></td></tr>
+    <tr><td>Email signature</td><td><code>logo/png</code>, file <code>symbol-color</code>. In dark mail apps, dark letters would vanish</td></tr>
+    <tr><td>Printer</td><td><code>logo/print</code>, together with the note on colour below</td></tr>
+    <tr><td>One colour, as on a stamp</td><td><code>horizontal-white</code> on dark material, <code>horizontal-black</code> or <code>horizontal-violet</code> on light</td></tr>
+    <tr><td>On a photo</td><td><code>symbol-color</code>. Its violet tile keeps it readable on any picture</td></tr>
+    <tr><td>App and browser icons</td><td><code>icons</code>. README.md says which file goes where</td></tr>
+    <tr><td>Profile picture and link preview</td><td><code>social</code></td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Colours</h2>
+  <div class="row">
+    <div class="chip" style="background: var(--v); color: #fff; flex: 1.5"><b>Lantern violet</b>#5B17F2<br>91 23 242</div>
+    <div class="chip" style="background: var(--y)"><b>Light</b>#FFC91F<br>255 201 31</div>
+    <div class="chip" style="background: var(--o)"><b>Glow</b>#FF8A1F<br>255 138 31</div>
+    <div class="chip line"><b>Paper</b>#FFFFFF<br>255 255 255</div>
+    <div class="chip" style="background: var(--i); color: #fff"><b>Ink</b>#14181B<br>20 24 27</div>
+  </div>
+  <p style="margin-top: 7px">These are screen colours. Ordinary four-colour printing turns the violet noticeably duller and bluer. For anything important, ask the printer for a matched spot colour and a proof. Never set text in yellow or orange on white: it can't be read well.</p>
+</section>
+
+<section class="two">
+  <div>
+    <h2>Space around it</h2>
+    <div class="space"><div><span><img src="../logo/svg/lantern-pdf-horizontal-color.svg" alt="" style="width: auto; max-width: 300px; height: auto"></span></div></div>
+    <p style="margin-top: 6px">Keep a quarter of the picture's height free on every side.</p>
+  </div>
+  <div>
+    <h2>Smallest sizes</h2>
+    <table class="sizes">
+      <tr><td><code>symbol</code></td><td>48 px high, or 6 mm</td></tr>
+      <tr><td><code>horizontal</code></td><td>320 px wide, or 40 mm</td></tr>
+      <tr><td><code>horizontal-small</code></td><td>160 px wide, or 25 mm. Sharpest 24 px high</td></tr>
+      <tr><td><code>stacked</code></td><td>132 px wide, or 20 mm</td></tr>
+      <tr><td><code>wordmark</code>, the name alone</td><td>80 px wide, or 18 mm</td></tr>
+    </table>
+    <p style="margin-top: 5px">Smaller icons: use the drawings for 16, 24 and 32 px in <code>icons/source</code>.</p>
+  </div>
+</section>
+
+<section class="bad">
+  <h2>Please don't</h2>
+  <div class="row">
+    <div><div class="card"><img src="../logo/svg/lantern-pdf-horizontal-color.svg" alt="" style="transform: scale(.72, 1.7)"></div><p>stretch it</p></div>
+    <div><div class="card"><img src="../logo/svg/lantern-pdf-horizontal-color.svg" alt="" style="transform: rotate(-9deg)"></div><p>tilt it</p></div>
+    <div><div class="card"><img src="../logo/svg/lantern-pdf-horizontal-color.svg" alt="" style="filter: hue-rotate(115deg)"></div><p>change its colours</p></div>
+    <div><div class="card" style="background: var(--i)"><img src="../logo/svg/lantern-pdf-horizontal-color.svg" alt=""></div><p>dark letters on dark</p></div>
+    <div><div class="card" style="font: 600 17px Georgia, serif; color: var(--v)">Lantern PDF</div><p>use a font for the logo</p></div>
+  </div>
+</section>
+
+<section style="margin: 0">
+  <h2>Good to know</h2>
+  <ul>
+    <li>The letters were drawn for this logo. There is no font to buy or install. For normal text, use any plain typeface.</li>
+    <li>The white files look empty when you open them. That is normal: they are white on nothing.</li>
+    <li>Keep it a folded paper lantern, not an oil lamp.</li>
+  </ul>
+</section>
+</html>

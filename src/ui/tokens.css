@@ -1,0 +1,278 @@
+@font-face {
+  font-family: 'Archivo Narrow';
+  src: url('./archivo-narrow.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  /* The colours of the logo. Each has one job in the app: violet acts, yellow is the light and where things land, white is paper. */
+  --violet: #5b17f2;
+  --violet-deep: #4a0fcf;
+  --on-violet: #ffffff;
+  --on-violet-soft: #e3d6ff;
+  --light: #ffc91f;
+  --light-hover: #ffd95c;
+  --on-light: #14181b;
+
+  --table: #e8e4f3;
+  --ticket: #ffffff;
+  --paper: #ffffff;
+  --ink: #14181b;
+  --ink-soft: #564f69;
+  /* The outline of a field or a button. */
+  --edge: #857b9f;
+  --hover: #ddd6ee;
+  --act: #5b17f2;
+  --act-hover: #4a0fcf;
+  --on-act: #ffffff;
+  /* Violet as letters. */
+  --word: #5b17f2;
+  /* "PDF" in the name: violet by day, yellow on dark grounds. */
+  --second: #5b17f2;
+  --bar: #1c1236;
+  --bar-ink: #ffffff;
+  --bar-hover: #36285e;
+  /* Where a page lands: yellow, held by violet so it shows on any ground. */
+  --land: #ffc91f;
+  --land-edge: #5b17f2;
+  /* Marks what is cut or covered, and nothing else. */
+  --pencil: #c4281c;
+  --pencil-ink: #9c1c12;
+  --on-pencil: #ffffff;
+  /* The ring around a black-out. It lies on paper, which is white in every scheme. */
+  --ring: #c4281c;
+  --lift: 0 18px 30px rgb(42 14 110 / 0.3), 0 3px 8px rgb(42 14 110 / 0.24);
+  /* Around the found word that is shown. It lies on yellow and on paper in every scheme. */
+  --violet-ring: #5b17f2;
+  /* Found and chosen words are marked on paper, also in high contrast: there a mark in the colour of ink would look like a black-out. */
+  --marker: #ffc91f;
+  --held: #cdb8ff;
+  --held-night: #5a35b8;
+  /* The paper of a dark page, as `night.ts` draws it. */
+  --night-paper: #1e192a;
+  --move: 190ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  --source-0: #1a56a0;
+  --source-1: #7a4e00;
+  --source-2: #24613a;
+  --source-3: #9a2458;
+  --source-4: #07605f;
+  --source-5: #6b4423;
+  --source-6: #27346b;
+  --source-7: #525c0c;
+  --on-source: #ffffff;
+  /* What holds things has the corner of the logo's tile, 22 parts in 100 of its height. Paper is always square. */
+  --corner-s: 8px;
+  --corner: 11px;
+  --corner-l: 20px;
+  /* The angle of a page that is in the hand. */
+  --tilt: 15deg;
+  font: 400 16px/1.4 'Archivo Narrow', 'Arial Narrow', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --table: #171029;
+    --ticket: #221a3a;
+    --ink: #f2effa;
+    --ink-soft: #b6adcc;
+    --edge: #80759f;
+    --hover: #322752;
+    --act: #7a3cff;
+    --act-hover: #6a2cf0;
+    --word: #bca6ff;
+    --second: #ffc91f;
+    --bar: #3a2c66;
+    --bar-hover: #4d3c82;
+    --land-edge: #7a3cff;
+    --pencil: #ff6250;
+    --pencil-ink: #ff8f80;
+    --on-pencil: #14181b;
+    --lift: 0 18px 30px rgb(0 0 0 / 0.6), 0 3px 8px rgb(0 0 0 / 0.5);
+    --source-0: #86b7f0;
+    --source-1: #dfab48;
+    --source-2: #84c897;
+    --source-3: #f094bd;
+    --source-4: #64c8cb;
+    --source-5: #d4a57e;
+    --source-6: #a5b3f2;
+    --source-7: #bccb5e;
+    --on-source: #171029;
+  }
+}
+
+/* Reading dark pages on a light desk. The same values as above, for what the reader shows. */
+@media (forced-colors: none) {
+  .night {
+    color-scheme: dark;
+    --table: #100b1e;
+    --ticket: #221a3a;
+    --ink: #f2effa;
+    --ink-soft: #b6adcc;
+    --edge: #80759f;
+    --hover: #322752;
+    --act: #7a3cff;
+    --act-hover: #6a2cf0;
+    --word: #bca6ff;
+    --second: #ffc91f;
+    --bar: #3a2c66;
+    --bar-hover: #4d3c82;
+    --violet-ring: #b794ff;
+    --pencil-ink: #ff8f80;
+  }
+}
+
+/* High contrast: every colour here becomes one the person chose, so nothing is lost when the system repaints. */
+@media (forced-colors: active) {
+  :root {
+    forced-color-adjust: none;
+    --violet: Canvas;
+    --violet-deep: Canvas;
+    --on-violet: CanvasText;
+    --on-violet-soft: CanvasText;
+    --light: CanvasText;
+    --light-hover: Highlight;
+    --on-light: Canvas;
+    --table: Canvas;
+    --ticket: Canvas;
+    --ink: CanvasText;
+    --ink-soft: CanvasText;
+    --edge: CanvasText;
+    --hover: ButtonFace;
+    --act: CanvasText;
+    --act-hover: Highlight;
+    --on-act: Canvas;
+    --word: CanvasText;
+    --second: CanvasText;
+    --land: Highlight;
+    --land-edge: Highlight;
+    --on-source: Canvas;
+    --bar: CanvasText;
+    --bar-ink: Canvas;
+    --bar-hover: Highlight;
+    --pencil: Highlight;
+    --ring: #000;
+    --on-pencil: Canvas;
+    --pencil-ink: CanvasText;
+    --source-0: CanvasText;
+    --source-1: CanvasText;
+    --source-2: CanvasText;
+    --source-3: CanvasText;
+    --source-4: CanvasText;
+    --source-5: CanvasText;
+    --source-6: CanvasText;
+    --source-7: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --move: 0ms;
+    --tilt: 0deg;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--table);
+  color: var(--ink);
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+h1,
+h2 {
+  font-weight: 600;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--act);
+  outline-offset: 2px;
+}
+
+/* One set of buttons for every view. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--corner);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.button:hover {
+  background: var(--hover);
+}
+.button.act {
+  background: var(--act);
+  color: var(--on-act);
+}
+.button.act:hover {
+  background: var(--act-hover);
+}
+.button.light {
+  background: var(--light);
+  color: var(--on-light);
+}
+.button.light:hover {
+  background: var(--light-hover);
+}
+.button[aria-disabled='true'] {
+  color: var(--ink-soft);
+  cursor: default;
+}
+.button[aria-disabled='true']:hover {
+  background: none;
+}
+/* A strong button that is switched off goes quiet, or its words would vanish in the colour. */
+.button:is(.act, .light)[aria-disabled='true'],
+.button:is(.act, .light)[aria-disabled='true']:hover {
+  background: var(--hover);
+}
+.button:is(.act, .light)[aria-disabled='true'] {
+  color: var(--ink-soft);
+}
+@media (forced-colors: active) {
+  .button[aria-disabled='true'],
+  .button:is(.act, .light)[aria-disabled='true'] {
+    color: GrayText;
+  }
+}
+.on-violet :focus-visible,
+.on-violet:focus-visible {
+  outline-color: var(--light);
+}
+.on-bar :focus-visible {
+  outline-color: var(--bar-ink);
+  outline-offset: -4px;
+}
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

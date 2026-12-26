@@ -1,0 +1,7 @@
+# Our own stand-in for the option-ext crate, which is MPL-2.0. Tauri's folder lookup (dirs-sys) needs one method from it.
+# Written from how dirs-sys calls it, not from the original source.
+[package]
+name = "option-ext"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"

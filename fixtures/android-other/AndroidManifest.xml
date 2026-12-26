@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Another app, for tests only: scripts/walk-android.mjs. It receives files and says what came, and hands over files in every bad way there is. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="other.app">
+  <application android:label="Other App" android:debuggable="true">
+    <activity android:name=".Receive" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="application/pdf" />
+      </intent-filter>
+    </activity>
+    <activity android:name=".Hand" android:exported="true" />
+    <provider android:name=".Odd" android:authorities="other.app.odd" android:exported="false" android:grantUriPermissions="true" />
+    <provider android:name=".Cloud" android:authorities="other.app.cloud" android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+      <intent-filter>
+        <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+      </intent-filter>
+    </provider>
+  </application>
+</manifest>

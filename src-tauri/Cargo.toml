@@ -1,0 +1,32 @@
+[package]
+name = "lantern-pdf"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.94"
+resolver = "3"
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", features = [] }
+
+[dependencies]
+tauri = { version = "=2.13.1", features = [] }
+tauri-plugin-dialog = "=2.9.0"
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+
+[features]
+# Compiled only for packaged-app checks. Never enable it in a build you hand to people.
+selftest = []
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+panic = "abort"
+opt-level = "s"
+
+# The original is MPL-2.0. See patches/option-ext.
+[patch.crates-io]
+option-ext = { path = "patches/option-ext" }

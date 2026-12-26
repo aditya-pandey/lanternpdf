@@ -1,0 +1,42 @@
+{
+  "name": "lantern-pdf",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "^22.18.0 || ^24.0.0 || >=26.0.0" },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "tauri": "tauri",
+    "walk": "vite build && node fixtures/samples.mjs && node scripts/walk.mjs",
+    "budget": "node scripts/budget.mjs",
+    "build:selftest": "VITE_SELFTEST=1 tauri build --bundles app --features selftest --config '{\"identifier\":\"app.lanternpdf.selftest\"}'",
+    "proof:mac": "node scripts/proof-mac.mjs && node scripts/throttle.mjs",
+    "proof:open": "node scripts/proof-open.mjs",
+    "mac": "node scripts/mac.mjs",
+    "android": "node scripts/android.mjs",
+    "test:rust": "mkdir -p fixtures/out && for part in save link; do rustc --edition 2024 --test src-tauri/src/$part.rs -o fixtures/out/$part-test && fixtures/out/$part-test || exit 1; done"
+  },
+  "dependencies": {
+    "@cantoo/pdf-lib": "2.11.1",
+    "@embedpdf/pdfium": "2.15.1",
+    "@tauri-apps/api": "2.13.0",
+    "fflate": "0.8.4"
+  },
+  "devDependencies": {
+    "@sveltejs/ts-content-mapper": "0.2.2",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@tauri-apps/cli": "2.13.1",
+    "@types/node": "26.6.12",
+    "jpeg-js": "0.4.4",
+    "playwright-core": "1.66.1",
+    "svelte": "5.63.0",
+    "svelte-check": "4.8.2",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

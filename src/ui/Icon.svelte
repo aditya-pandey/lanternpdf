@@ -1,0 +1,55 @@
+<script module lang="ts">
+  /** Drawn on 20 by 20: strokes of 2, square ends, one colour. */
+  const PATHS = {
+    add: 'M10 3v14M3 10h14',
+    less: 'M4 10h12',
+    more: 'M10 4v12M4 10h12',
+    undo: 'M8 3 3 8l5 5M3 8h9a5 5 0 0 1 0 10H8',
+    redo: 'M12 3l5 5-5 5M17 8H8a5 5 0 0 0 0 10h4',
+    look: 'M8.5 3a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM12.5 12.5 18 18',
+    black: 'M4 2h12v16H4zM7 6h6M7 14h4',
+    left: 'M7 1.5 3.5 5 7 8.5M3.5 5H11a6 6 0 1 1-6 6v1',
+    right: 'M13 1.5 16.5 5 13 8.5M16.5 5H9a6 6 0 1 0 6 6v1',
+    copy: 'M3 3h9v11H3zM15 6h2v11H8v-1',
+    remove: 'M3 5h14M7.5 5V2.5h5V5M5 5v12.5h10V5M8.5 8.5v5.5M11.5 8.5v5.5',
+    down: 'M10 2v10M5.5 7.5 10 12l4.5-4.5M2 17h16',
+    back: 'M12 4l-6 6 6 6',
+    next: 'M8 4l6 6-6 6',
+    done: 'M3 10.5 8 15.5 17 5',
+    up: 'M4 12.5l6-6 6 6',
+    drop: 'M4 7.5l6 6 6-6',
+    list: 'M3 4h2M8 4h9M3 10h2M8 10h9M3 16h2M8 16h9',
+    night: 'M8 2.5A7.5 7.5 0 1 0 17.5 12 6 6 0 0 1 8 2.5Z',
+    share: 'M10 12V2M5.5 6.5 10 2l4.5 4.5M4 9.5v8h12v-8',
+    shut: 'M4.5 4.5l11 11M15.5 4.5l-11 11',
+    scan: 'M2.5 7V2.5H7M13 2.5h4.5V7M17.5 13v4.5H13M7 17.5H2.5V13M2.5 10h15',
+    corners: 'M2.5 7V2.5H7M13 2.5h4.5V7M17.5 13v4.5H13M7 17.5H2.5V13',
+  } as const;
+  export type IconName = keyof typeof PATHS;
+</script>
+
+<script lang="ts">
+  let { name }: { name: IconName } = $props();
+</script>
+
+<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <path d={PATHS[name]} />
+  {#if name === 'black'}<path class="solid" d="M6 8.5h8v3H6z" />{/if}
+</svg>
+
+<style>
+  svg {
+    flex: none;
+  }
+  path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+  }
+  .solid {
+    fill: currentColor;
+    stroke: none;
+  }
+</style>

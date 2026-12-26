@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Lantern PDF">
+  <title>Lantern PDF</title>
+  <rect width="32" height="32" rx="7" fill="#5B17F2"/>
+  <path fill="#FFFFFF" d="M12 8 V6 A4 4 0 0 1 20 6 V8 H18 V6 A2 2 0 0 0 14 6 V8 Z"/>
+  <path fill="#FFC91F" d="M12 8 H20 L22 10 H10 Z"/>
+  <path fill="#FFC91F" d="M9 11 V23 L4 18.5 V15.5 Z"/>
+  <path fill="#FF8A1F" d="M23 11 V23 L28 18.5 V15.5 Z"/>
+  <path fill="#FFFFFF" d="M10 11 H16 V17 H22 V23 H10 Z"/>
+  <path fill="#FFC91F" d="M17 11 L22 16 H17 Z"/>
+  <path fill="#FF8A1F" d="M10 24 H22 L20 26 H12 Z"/>
+  <path fill="#FFC91F" d="M12 27 H20 V29 H12 Z"/>
+</svg>

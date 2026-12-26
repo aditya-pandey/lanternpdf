@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "The page may listen for events. Files go through this app's own commands, which only touch paths the person chose.",
+  "windows": ["main"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}
