@@ -59,6 +59,7 @@ The app is the logo at work. `brand/DESIGN.md` has the whole system, `src/ui/tok
 - `npm run dev` (port 5183), `npm run build`, `npm run check`, `npm test`
 - `npm run walk` uses the real app offline in Chrome by mouse, touch and keyboard, and reads the exports back with PDFKit
 - `python3 -B brand/source/build.py && node brand/source/export.mjs .` redraws the logo and every app icon in `brand`. Copy the icons on to `public`, `src-tauri/icons` and `src-android/res`, and never edit them by hand
+- What people see of a shared link is `SHARED` in `vite.config.ts` and `brand/social/link-preview-1200x630.png`, which the web build copies by itself. The Mac and Android apps do not carry it
 - `npm run budget` checks sizes and licences. Run it after every build. It needs `cargo`
 - `node scripts/heavy.mjs` merges about 300 MB. Build first. Writes about 600 MB under `fixtures/out/heavy`. `node scripts/heavy.mjs 40` also packs the result to 40 MB
 - `npm run mac` builds the Mac app, checks its seal, packs a zip to share in `release`, and builds the web app again. `tauri build` alone leaves the Mac version of the page in `dist`

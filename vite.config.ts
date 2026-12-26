@@ -18,7 +18,18 @@ const HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-/** Adds the zero-upload policy, and a service worker that knows every file in the build. */
+/** Where the web app lives. Chat apps want full addresses. Netlify names the main address of the site, also when it gets its own domain. */
+const SITE = (process.env.NETLIFY && process.env.URL ? process.env.URL.replace(/^http:/, 'https:') : 'https://lanternpdf.netlify.app').replace(/\/$/, '');
+
+/** What people see when somebody shares the link. */
+const SHARED = {
+  title: 'Lantern PDF: free PDF tools, no upload',
+  says: 'Read, merge, reorder, split, scan, black out and shrink PDFs in your browser. No account, and your files never leave your device.',
+  picture: 'link-preview.png',
+  shows: 'All your PDFs on one table. Free. No account. No upload.',
+};
+
+/** Adds the zero-upload policy, the words and picture of a shared link, and a service worker that knows every file the app needs. */
 function offline(): Plugin {
   return {
     name: 'lantern-pdf-offline',
@@ -26,6 +37,13 @@ function offline(): Plugin {
     transformIndexHtml: () => [
       { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: POLICY }, injectTo: 'head-prepend' },
       { tag: 'link', attrs: { rel: 'manifest', href: '/app.webmanifest' }, injectTo: 'head' },
+      { tag: 'link', attrs: { rel: 'canonical', href: `${SITE}/` }, injectTo: 'head' },
+      ...Object.entries({ description: SHARED.says, 'twitter:card': 'summary_large_image' })
+        .map(([name, content]) => ({ tag: 'meta', attrs: { name, content }, injectTo: 'head' as const })),
+      ...Object.entries({
+        'og:type': 'website', 'og:site_name': 'Lantern PDF', 'og:title': SHARED.title, 'og:description': SHARED.says, 'og:url': `${SITE}/`,
+        'og:image': `${SITE}/${SHARED.picture}`, 'og:image:type': 'image/png', 'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': SHARED.shows,
+      }).map(([property, content]) => ({ tag: 'meta', attrs: { property, content }, injectTo: 'head' as const })),
     ],
     generateBundle: {
       order: 'post',
@@ -44,6 +62,8 @@ function offline(): Plugin {
           .replace('__VERSION__', JSON.stringify(hash.digest('hex').slice(0, 12)))
           .replace('__FILES__', JSON.stringify(files.map((f) => (f === 'index.html' ? '/' : `/${f}`))));
         this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+        // Only other sites ask for it, so it is not among the files that are kept on the device.
+        this.emitFile({ type: 'asset', fileName: SHARED.picture, source: readFileSync('brand/social/link-preview-1200x630.png') });
         this.emitFile({
           type: 'asset',
           fileName: '_headers',

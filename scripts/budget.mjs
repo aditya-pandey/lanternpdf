@@ -11,7 +11,17 @@ const later = /pdfium|worker|browser-|^sw\.js|_headers|icon-/;
 const first = ['index.html', ...readdirSync('dist/assets').map((f) => `assets/${f}`)].filter((f) => !later.test(f.replace('assets/', '')));
 const web = first.reduce((sum, f) => sum + (f.endsWith('.woff2') ? statSync(`dist/${f}`).size : gzipSync(readFileSync(`dist/${f}`)).length), 0);
 report(web < 150_000, `first web load ${(web / 1000).toFixed(0)} KB of 150`);
-report(!/https?:\/\/(?!localhost|www\.w3\.org)/.test(readFileSync('dist/index.html', 'utf8')), 'the page links to nothing outside itself');
+const html = readFileSync('dist/index.html', 'utf8');
+// What others read about the page has to name its full address. The browser never loads it.
+const loaded = html.replace(/<meta (?:name|property)="[^>]*>|<link rel="canonical"[^>]*>/g, '');
+report(!/https?:\/\/(?!localhost|www\.w3\.org)/.test(loaded), 'the page links to nothing outside itself');
+
+// A shared link. Chat apps want a full address, a picture of 1200 by 630, and WhatsApp drops large ones.
+const said = (name) => html.match(new RegExp(`<meta (?:name|property)="${name}" content="([^"]+)"`))?.[1] ?? '';
+const shown = said('og:image').match(/^https:\/\/[^/]+\/([\w.-]+)$/)?.[1];
+const picture = shown && existsSync(`dist/${shown}`) ? readFileSync(`dist/${shown}`) : null;
+report(['description', 'og:title', 'og:description', 'og:url', 'og:image:alt', 'twitter:card'].every(said) && picture?.readUInt32BE(16) === 1200 && picture.readUInt32BE(20) === 630 && picture.length < 300_000,
+  picture ? `a shared link has words and a picture of ${(picture.length / 1000).toFixed(0)} KB of 300` : 'a shared link has no picture');
 
 const app = 'src-tauri/target/release/bundle/macos/Lantern PDF.app';
 if (existsSync(app)) {

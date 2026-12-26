@@ -7,6 +7,8 @@
 
 Read a PDF, or put the pages of many PDFs and photos in order on one table, black out what is private, and export one file that fits. Free, without an account. Your files never leave your device.
 
+**Use it in the browser: [lanternpdf.netlify.app](https://lanternpdf.netlify.app)**
+
 ![The home screen: "All your PDFs on one table", two buttons and nine pages that show what the app can do](docs/pictures/home.png)
 
 - **Read** with search, chapters, copying and dark pages
@@ -16,7 +18,7 @@ Read a PDF, or put the pages of many PDFs and photos in order on one table, blac
 - **Fit a size**: 200 KB, 2 MB or a limit of your own
 - **Remove hidden data**: names on comments, camera location, old titles
 
-It runs in the browser, as a Mac app and as an Android app. This is version 0.1, and there are no finished downloads yet: see [Building it](#building-it). What comes next is in [ROADMAP.md](ROADMAP.md).
+It runs in the browser, as a Mac app and as an Android app. This is version 0.1, and there are no finished downloads of the apps yet: see [Building it](#building-it). What comes next is in [ROADMAP.md](ROADMAP.md).
 
 ![The table: pages of three PDFs side by side, and the ticket with the export](docs/pictures/table.png)
 

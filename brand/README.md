@@ -8,7 +8,7 @@ Start with `guide.pdf`: one page on which file to use, colours, space and sizes.
 | `logo/png` | The same as pictures, 2000 px on the longer side, see-through background |
 | `logo/print` | The same as PDF for printers |
 | `icons` | App and browser icons, see below |
-| `social` | Profile picture and link preview |
+| `social` | Profile picture, and what people see of a shared link: 1200 x 630 for the website, 1280 x 640 for GitHub |
 | `source` | The drawings as code |
 
 ## File names
