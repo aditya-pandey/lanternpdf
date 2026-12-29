@@ -1,12 +1,12 @@
 # Lantern PDF
 
-Offline PDF reader, scanner and workspace. Read one PDF, photograph papers, or drop in several files, arrange pages on one table, export once. Zero uploads.
+Offline PDF reader, scanner and workspace. Read one PDF, photograph papers, or drop in several files, arrange their pages, export once. Zero uploads.
 Ships as a web app, a Tauri 2 Mac app and an Android app from one TypeScript codebase. Windows and Linux follow.
 The Mac app and the Android app must work with no network at all. The web app may need a connection to load (decided on 2026-12-26). What it can already do offline stays, but do not build install buttons or update prompts for it. Files never leave the device in any of them, unless the person shares them.
 
 ## Rules that must not be broken
 
-1. **The recipe is the only state.** UI reads it and dispatches operations. Never store derived page state elsewhere. A file that is only being read is not in the recipe and is not stored (`desk.book`). Arrange puts it there.
+1. **The recipe is the only state.** UI reads it and dispatches operations. Never store derived page state elsewhere. A file that is only being read is not in the recipe (`desk.book`). Arrange puts it there.
 2. **Source files are never modified.** PDFs are compiled only on export, always into a new document.
 3. **A redacted page's original never enters the output.** Render it, paint the boxes, place only that image on a blank page.
 4. **If the export check fails, nothing is saved.** Never add a way to skip it.
@@ -112,6 +112,8 @@ The app is the logo at work. `brand/DESIGN.md` has the whole system, `src/ui/tok
 - The PDFs that come with macOS hold almost no pictures, so `corpus.mjs` proves nothing about target size. Use `node scripts/walk.mjs sizes sizesTouch` and made-up scans.
 - PDFium stretches some pictures by one pixel. Compare pictures of pages with one pixel of slack.
 - A page's picture is placed a hundredth of a dot inside every edge (`addPicture`). Exactly as large as the page, it came out one dot wider on A4 and on turned pages, and the check refused small print. The check was right: fix the placing, never the limit.
+- The home screen can lie over a table with pages (`desk.atHome`). Everything of the table is inert then, the ticket too, and only new pages or the person take it away. `op.do === 'add'` is the one place that does it for new pages.
+- Recent files are copies in a database of their own (`src/core/recent.ts`). `session.forget` must never reach them, nor the other way round. At most 10 files and 300 MB, none above 100 MB, and none when the device has little room, because the table needs it more.
 - While the home screen flies off, the table already lies under it. Keys and clicks are held back until it has gone.
 - Copy link actions and comment keys from an allow list, never delete from a block list. One stray reference can bring back a blacked-out page's text.
 - Plain keys act on pages only when the table has the keyboard and the page is on screen.
@@ -156,5 +158,5 @@ The app is the logo at work. `brand/DESIGN.md` has the whole system, `src/ui/tok
 - Read and write files of other apps through an unstable provider client (`Files.open`, `Saving.openToWrite`). With a stable one, Android closes this app together with a crashing other one. Some of them never answer, so each save has a thread of its own. But two saves never write into the same file at once (`Saving.turnFor`): the older one would delete or damage the newer one's file.
 - The page only names files by numbers and by addresses it got from Java. Whatever it sends is checked again there: a fault in WebView must not reach further than the page.
 - Back is asked in the page first (`goBack` in `App.svelte`). It must answer within a moment and close one thing at a time.
-- A file that is only read is stored nowhere. `host.reading` tells Android about it, or it would be gone after a phone short of memory closed the app.
+- A file that is only read is not on the kept table. `host.reading` tells Android about it, or it would be gone after a phone short of memory closed the app.
 - `pm clear` lets Android close the app once more half a second later. A walk has to wait for that.

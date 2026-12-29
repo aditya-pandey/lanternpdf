@@ -6,14 +6,15 @@ Goal: a PDF viewer that is simple, smooth and fast, with the few features that m
 Two modes for the same file. **Read** is one smooth scroll through the pages. **Arrange** is the table.
 
 - One PDF opened from outside, or chosen or dropped while the table is empty or while reading, goes straight to Read. Several files, or a photo, go to the table. Adding to a table that has pages adds, as before.
-- A file that is only read is not in the recipe and is not stored. Arrange adds it to the table and shows the page that was being read. Close goes back to where the person was.
+- A file that is only read is not in the recipe. Arrange adds it to the table and shows the page that was being read. Home leads to the home screen. Close is there only when a table lies under the reader, and goes back to it.
+- The last PDFs that were opened are listed on the home screen, with a copy of each on this device (`src/core/recent.ts`). Each can be taken off, and Clear list removes all copies.
 - Read, pressed on the table, shows the finished document: the table's order, turns and black-outs. A page with a black box is a picture there, as it is in the exported file: none of its words can be found or copied, none of its links pressed, and a chapter that starts on it is called by its page number. Choosing only what the box touches was tried first and gave words away: in text that stands behind the letters (ActualText), in the other half of a web address, in the chapter list.
 - Search over the whole file, each match marked, "3 of 12", next and previous. Capitals, accents, line breaks and hyphens at the end of a line do not matter.
 - Contents: the file's own chapters, or small pictures of the pages.
 - Select and copy text. Links inside the file jump, web and mail links open in the browser. No other kind of link works.
 - Fit to width, zoom, go to a page, and back to where you jumped from.
 - Dark pages. Photos keep their colours.
-- Your place comes back when the same file is opened again. Only a number made from the file is kept, never its name.
+- Your place comes back when the same file is opened again. The place is kept with a number made from the file, not with its name.
 - Locked PDFs open with their password, for reading only. The password is not kept.
 
 **Not here:** highlights, notes, printing, two pages side by side. Scans have no text to search or copy, and the app says so. Text on a layer that is switched off can still be found and copied, though it is not seen.

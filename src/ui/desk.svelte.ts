@@ -1,5 +1,6 @@
 /** Joins the recipe to the workers, the host and the screen. The recipe stays the only record of the pages. */
 import { keepPlace, placeOf, printOf } from '../core/places.ts';
+import { forgetRecent, keepRecent, recentFile, recents, type Recent } from '../core/recent.ts';
 import { broughtBy, files, fromPhoto, History, letter, numberOf, withFacts, type Facts, type Id, type Job, type Mark, type Op, type PageItem, type Source, type Table } from '../core/recipe.ts';
 import * as session from '../core/session.ts';
 import { count, fileNames, filesOn, limitName, losses, sizeNote, type Sized } from '../core/words.ts';
@@ -40,16 +41,16 @@ const UNCLEAR = 'The largest size is not clear. Type it again, or choose another
 /** A file as the export built it. */
 const UNTOUCHED = { fits: true, softened: 0, dots: null, like: Infinity };
 
-const NOT_KEPT = 'This device could not keep the table. Export before you close.';
+const NOT_KEPT = 'This device could not keep your pages. Export before you close.';
 const BACK = 'Lantern PDF was closed before';
-const NOT_CLEARED = 'This device could not clear its copy of the table.';
+const NOT_CLEARED = 'This device could not clear its copy of your pages.';
 const NOT_SAVED = 'Could not save';
 const NOT_SHARED = 'Could not share.';
 const LOCKED = 'locked with a password. Open it on its own to read it.';
 const ONLY_READ = 'A locked file can be read here, but not arranged.';
 const COVERED = 'Take the black boxes off this page first. Once it is laid flat again, they would no longer lie over what they cover.';
 const COPY_COVERED = 'A copy of this page has black boxes.';
-const NO_LONGER = 'The table was cleared.';
+const NO_LONGER = 'The pages were cleared.';
 
 /** Tauri rejects with a plain string, workers with an error. An engine that is gone comes back only with a new window. */
 const why = (error: unknown) => {
@@ -115,6 +116,10 @@ export class Desk {
   fetching = $state<string | null>(null);
   /** The file being read is on its way to the table. */
   arranging = $state(false);
+  /** The home screen lies over the table, which stays as it is. An empty table has it anyway. */
+  atHome = $state(false);
+  /** What was opened last, newest first. */
+  recent = $state.raw<Recent[]>([]);
   /** The scanner, while it is open. */
   scanning = $state.raw<Sitting | null>(null);
   private locked: ToRead | null = null;
@@ -161,7 +166,7 @@ export class Desk {
 
   /** Files chosen before the last table is back wait for it. Otherwise it would replace them. */
   start(): Promise<void> {
-    const back = this.restore();
+    const back = Promise.all([this.restore(), this.lookBack()]).then(() => {});
     this.adding = back.catch(() => {}).then(() => (this.settled = true));
     return back;
   }
@@ -190,19 +195,21 @@ export class Desk {
       }
     } catch (error) {
       for (const id of [...this.pdfs.keys()]) this.close(id);
-      this.tell(`Your last table could not be brought back. ${why(error)}`);
+      this.tell(`Your last pages could not be brought back. ${why(error)}`);
     }
     const left = await session.leftOver().catch(() => []);
     if (left.length) this.scan(left);
   }
 
   private do(op: Op): void {
+    // New pages are there to be seen.
+    if (op.do === 'add') this.atHome = false;
     this.set(this.history.do(op));
   }
 
   private set(next: History): void {
     if (next === this.history) return;
-    if (this.stop) this.problems = [...this.problems, 'The table changed, so the export was stopped.'];
+    if (this.stop) this.problems = [...this.problems, 'The pages changed, so the export was stopped.'];
     this.stop?.();
     const before = this.pageItems;
     // The chosen gap belongs to the item after it, wherever that goes.
@@ -343,6 +350,7 @@ export class Desk {
         const opened = await this.pages.remote.open(id, photo ? given : await this.hold(id, given), photo);
         this.pdfs.set(id, photo ? await this.hold(id, opened.pdf) : opened.pdf);
         sources.push({ id, name: file.name, bytes: opened.pdf.size, pages: opened.pages, facts: opened.facts });
+        if (!photo) void this.remember(file.name, given, opened.pages.length);
         pages.push(...opened.pages.map((_, index): PageItem => ({ kind: 'page', id: newId('p'), source: id, index, turn: 0, marks: [] })));
       } catch (error) {
         const locked = (error as { reason?: string } | undefined)?.reason === 'password';
@@ -415,7 +423,7 @@ export class Desk {
   /** One PDF on its own is there to be read. With pages on the table it joins them, unless it was opened from outside. */
   toRead([one, ...more]: Arrived[], opened = false): boolean {
     if (!one || more.length || one.refused || !/\.pdf$/i.test(one.name)) return false;
-    return opened || !!this.book || (this.settled && !this.scanning && !this.table.sources.length && !this.batches);
+    return opened || !!this.book || (this.settled && this.atHome && !this.scanning) || (this.settled && !this.scanning && !this.table.sources.length && !this.batches);
   }
 
   /** The file being read, or about to be, came from another app. */
@@ -458,6 +466,7 @@ export class Desk {
       const leaves = pages.map((size, index) => ({ source: id, index, turn: 0 as const, marks: [], upright: size, size, page: null }));
       this.book = new Book(this.pages.remote, { id, name, pdf, print, locked: password !== undefined }, leaves, new Map([[id, name]]), placeOf(print) ?? { page: 0, down: 0 });
       this.from = file.from;
+      void this.remember(name, pdf, pages.length, print);
       this.said = `${name}, ${count(pages.length, 'page')}${this.book.at.page ? `. Back at page ${this.book.at.page + 1}` : ''}.`;
     } catch (error) {
       if ((error as { reason?: string } | undefined)?.reason !== 'password') throw error;
@@ -521,6 +530,43 @@ export class Desk {
     this.asking = this.locked = this.fetching = null;
     this.putAway();
     this.nowReading();
+  }
+
+  // Home
+
+  /** What is read is closed. The table, its close-up and an export that is running stay as they are. */
+  goHome(): void {
+    if (this.book || this.fetching) this.stopReading();
+    this.atHome = true;
+    this.said = 'Home.';
+    void this.lookBack();
+  }
+  backToTable(): void {
+    this.atHome = false;
+  }
+
+  /** Without a place to keep them there are simply no recent files. */
+  private async lookBack(): Promise<void> {
+    this.recent = await recents().catch(() => []);
+  }
+  private async remember(name: string, pdf: Blob, pages: number, print?: string): Promise<void> {
+    try {
+      await keepRecent({ print: print ?? (await printOf(pdf)), name, pages, bytes: pdf.size, at: Date.now() }, pdf);
+    } catch {
+      // Then it is only missing from the list.
+    }
+    await this.lookBack();
+  }
+  async openRecent({ print, name }: Recent): Promise<void> {
+    const pdf = await recentFile(print).catch(() => undefined);
+    if (pdf) return this.read({ name, read: async () => pdf });
+    this.tell(`${name}: its copy is no longer on this device. Choose the file again.`);
+    await this.forgetRecent(print);
+  }
+  /** One of them, or all. The files themselves stay where they are. */
+  async forgetRecent(print?: string): Promise<void> {
+    await forgetRecent(print).catch(() => this.tell('This device could not clear its list of recent files.'));
+    await this.lookBack();
   }
 
   /** Goes from reading to arranging. Resolves to the page to show on the table, or null when reading goes on. */
@@ -617,7 +663,7 @@ export class Desk {
     [COVERED, COPY_COVERED].forEach((message) => this.takeBack(message));
     const boxed = this.pageItems.findIndex((p) => p.source === source.id && p.marks.length);
     if (boxed >= 0) {
-      this.problems = [...this.problems, page.marks.length ? COVERED : `${COPY_COVERED} It is page ${boxed + 1} on the table. Take them off there first, or they would no longer lie over what they cover.`];
+      this.problems = [...this.problems, page.marks.length ? COVERED : `${COPY_COVERED} It is page ${boxed + 1} now. Take them off there first, or they would no longer lie over what they cover.`];
       return;
     }
     const photo = source.scan?.photo ?? source.id;
@@ -872,6 +918,7 @@ export class Desk {
       if (next.now.sources.length > back.now.sources.length) back = next;
     }
     this.set(back);
+    this.atHome = false;
     this.said = `${count(filesOn(back.now).length, 'file')} brought back.`;
   }
 
@@ -890,7 +937,7 @@ export class Desk {
     this.problems = [];
     this.thumbs.clear();
     for (const id of [...this.pdfs.keys()]) this.close(id);
-    this.said = 'Table cleared.';
+    this.said = 'All pages cleared.';
     if (this.kept !== 'other window') {
       session.clearing();
       await this.store(session.forget).then(
@@ -905,7 +952,7 @@ export class Desk {
   async make(): Promise<void> {
     const table = this.table;
     const outputs = files(table);
-    if (!outputs.length) return void (this.said = `No pages on the table.${this.canUndo ? ' Undo brings them back.' : ''}`);
+    if (!outputs.length) return void (this.said = `No pages left.${this.canUndo ? ' Undo brings them back.' : ''}`);
     if (this.work.state === 'working') return;
     if (this.unfinished) {
       this.problems = ['A box is half drawn. Finish it, or press Escape to drop it. Then export.'];

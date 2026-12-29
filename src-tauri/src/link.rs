@@ -16,7 +16,18 @@ pub fn open(url: &str) -> Result<(), String> {
     if !is_web(url) {
         return Err("This link does not lead to the web.".into());
     }
-    let done = Command::new("/usr/bin/open").arg(url).status().map_err(|e| e.to_string())?;
+    // No shell takes part, so nothing in the address is read as a command.
+    #[cfg(target_os = "macos")]
+    let mut opener = Command::new("/usr/bin/open");
+    #[cfg(windows)]
+    let mut opener = {
+        let mut rundll = Command::new("rundll32.exe");
+        rundll.arg("url.dll,FileProtocolHandler");
+        rundll
+    };
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let mut opener = Command::new("xdg-open");
+    let done = opener.arg(url).status().map_err(|e| e.to_string())?;
     if done.success() { Ok(()) } else { Err("Nothing here opens this link.".into()) }
 }
 

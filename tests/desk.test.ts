@@ -100,7 +100,7 @@ describe('what the phone says', () => {
     const { desk } = setUp();
     desk.tell('Not complete.');
     await desk.start();
-    expect(desk.problems).toEqual(['Not complete.', 'Your last table could not be brought back. Broken.']);
+    expect(desk.problems).toEqual(['Not complete.', 'Your last pages could not be brought back. Broken.']);
   });
 
   it('goes once somebody opens the scanner after reading it', async () => {

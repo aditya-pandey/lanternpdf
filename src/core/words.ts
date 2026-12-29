@@ -122,7 +122,7 @@ function openCopies(table: Table, source: Source): string[] {
   const boxes = ({ marks }: PageItem) => marks.map(({ x, y, width, height }) => [x, y, width, height].join()).sort().join(' ');
   return [...black].flatMap((index) => {
     const copies = pages.filter((p) => p.index === index);
-    const many = `page ${numberOf(source, index)} is on the table more than once, and`;
+    const many = `page ${numberOf(source, index)} is there more than once, and`;
     if (copies.some((p) => !p.marks.length)) return [`${many} not every copy is blacked out.`];
     return new Set(copies.map(boxes)).size > 1 ? [`${many} its copies are blacked out in different places.`] : [];
   });

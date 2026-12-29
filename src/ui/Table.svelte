@@ -377,7 +377,7 @@
   oncontextmenu={(e) => (press || drag) && e.preventDefault()}
   {@attach holdStill}
 >
-  <div class="surface" role="list" aria-label="Pages on the table" style:height="{plan.height + 96}px">
+  <div class="surface" role="list" aria-label="Your pages" style:height="{plan.height + 96}px">
     {#each shown as cell (cell.item.id)}
       {#if cell.item.kind === 'page'}
         <PageCell {desk} {cell} {side} {total} stop={stop === cell.item.id} page={cell.item as PageItem} carried={!!drag && desk.hand.has(cell.item.id)} />

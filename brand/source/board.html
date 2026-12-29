@@ -48,7 +48,7 @@
 </style>
 <main>
   <section class="hero">
-    <svg class="big" viewBox="0 0 256 256"><path fill="#6322FA" d="M75 74 L35 114 V152 L75 192 Z M181 74 L221 114 V152 L181 192 Z M84 74 H126 V120 H172 V192 H84 Z M134 74 V112 H172 Z M84 201 H172 L154 219 H102 Z"/></svg>
+    <svg class="big" viewBox="0 0 256 256"><path fill="#6322FA" d="M75 74 L35 114 V152 L75 192 Z M181 74 L221 114 V152 L181 192 Z M84 74 H126 V120 H172 V154 L134 192 H84 Z M134 74 V112 H172 Z M84 201 H172 L154 219 H102 Z"/></svg>
     <img class="logo" src="../logo/svg/lantern-pdf-horizontal-color-on-violet.svg" alt="">
   </section>
 
@@ -98,7 +98,7 @@
     + sheet(`${lines(8, 24)}`) + sheet(`<rect x="20" y="22" width="44" height="11" rx="5" fill="#FF8A1F"/>${lines(3, 52)}<rect x="20" y="114" width="110" height="60" rx="6" fill="#EAE4FF"/>`)
   // A pattern from the parts of the lantern
   const Y = '#FFC91F', O = '#FF8A1F', W = '#FFFFFF', L = '#7A44FF'
-  const parts = { left: 'M52 8 L20 40 V56 L52 88 Z', right: 'M44 8 L76 40 V56 L44 88 Z', fold: 'M20 20 L76 76 H20 Z', page: 'M22 14 H50 V40 H76 V84 H22 Z M56 14 L76 34 H56 Z' }
+  const parts = { left: 'M52 8 L20 40 V56 L52 88 Z', right: 'M44 8 L76 40 V56 L44 88 Z', fold: 'M20 20 L76 76 H20 Z', page: 'M22 14 H50 V40 H76 V64 L56 84 H22 Z M56 14 L76 34 H56 Z' }
   const rows = [['left', Y], ['page', W], ['right', O], ['fold', L], ['fold', O], ['left', L], ['page', L], ['right', Y], ['page', W], ['right', L], ['fold', Y], ['left', O], ['right', L], ['left', Y], ['page', W], ['right', O]]
   document.getElementById('pattern').innerHTML = rows.map(([p, c], i) => `<path fill="${c}" transform="translate(${i % 4 * 95} ${Math.floor(i / 4) * 88 - 1})" d="${parts[p]}"/>`).join('')
 </script>

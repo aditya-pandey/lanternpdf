@@ -182,7 +182,7 @@ export async function reads({ page, problems, context }, { choose, step, said, a
   await page.keyboard.press('Enter');
   await pill(page, '7 of 9');
   await page.waitForTimeout(900);
-  await button(page, 'Close').click();
+  await button(page, 'Home').click();
   await page.getByRole('button', { name: 'Choose files' }).waitFor();
   await page.waitForTimeout(500);
   await pick(page, ['Harbour guide.pdf']);
@@ -488,8 +488,8 @@ export async function readsBusy({ page, problems, context }, { step, settled, ac
   const clear = async () => {
     await toArrange(page);
     await page.waitForTimeout(400);
-    await page.getByRole('button', { name: 'Clear the table' }).click();
-    await page.getByRole('button', { name: 'Clear the table' }).click();
+    await page.getByRole('button', { name: 'Clear all pages' }).click();
+    await page.getByRole('button', { name: 'Clear all pages' }).click();
     await page.getByRole('button', { name: 'Choose files' }).waitFor();
     await page.waitForTimeout(550);
   };
@@ -648,7 +648,7 @@ export async function locked({ page, problems, context }, { step, settled }) {
   assert.equal(await page.locator('.reader').count(), 1);
   await page.getByRole('button', { name: 'Dismiss' }).click();
   assert.ok(!/breeze/.test(await page.evaluate(() => JSON.stringify({ ...localStorage }) + document.body.innerHTML)), 'the password is nowhere');
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
   await page.getByRole('button', { name: 'Choose files' }).waitFor();
   await page.waitForTimeout(500);
   await pick(page, ['Locked guide.pdf']);
@@ -699,7 +699,7 @@ export async function readsTouch({ context, page, problems }, { step }) {
   await page.setViewportSize({ width, height });
   await page.waitForTimeout(200);
   await page.keyboard.press('Escape');
-  for (const name of ['Contents', 'Dark', 'Search', 'Close']) {
+  for (const name of ['Contents', 'Dark', 'Search', 'Home']) {
     const box = await button(page, name).boundingBox();
     assert.ok(box.height >= 43.5 && box.width >= 40, `${name} is large enough for a finger`);
   }

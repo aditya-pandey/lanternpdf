@@ -1,6 +1,7 @@
 <script module lang="ts">
   /** Drawn on 20 by 20: strokes of 2, square ends, one colour. */
   const PATHS = {
+    home: 'M2.5 9.5 10 3l7.500 6.500M4.500 8.500V17h4v-5h3v5h4V8.500',
     add: 'M10 3v14M3 10h14',
     less: 'M4 10h12',
     more: 'M10 4v12M4 10h12',

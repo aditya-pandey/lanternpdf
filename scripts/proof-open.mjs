@@ -232,9 +232,9 @@ try {
   });
 
   await step('sixty files opened at once', async () => {
-    await press('Clear the table');
+    await press('Clear all pages');
     await wait(100);
-    await press('Clear the table');
+    await press('Clear all pages');
     await until('the home screen', () => js(`return !!document.querySelector('.home')`), Boolean);
     await wait(700);
     await ask({ do: 'picture', to: `${out}/../mac-home.png` });

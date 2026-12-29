@@ -63,7 +63,7 @@
   </li>
 {/snippet}
 
-<aside class={{ open }} aria-label="Job ticket" inert={!!desk.book || !!desk.scanning}>
+<aside class={{ open }} aria-label="Job ticket" inert={!!desk.book || !!desk.scanning || desk.atHome}>
   <button class="pull" bind:this={pull} aria-expanded={open} onclick={() => (open = !open)}>{#if open}Close ticket{:else if warnings.length}<span class="words"><span class="words">{'Job ticket, '}</span>{count(warnings.length, 'warning')}</span>{:else}<span class="words">Job ticket</span>{/if}<Icon name={open ? 'drop' : 'up'} /></button>
 
   <div class="body">
@@ -76,7 +76,7 @@
     {/if}
 
     <section>
-      <h2>On the table</h2>
+      <h2>Your files</h2>
       <ul class="sources">
         {#each filesOn(desk.table) as { place, name, pages } (place)}
           <li>
@@ -129,9 +129,9 @@
       {#if sure}
         <p>This also clears undo.</p>
         <button onclick={() => (sure = false)}>Keep it</button>
-        <button onclick={() => (desk.clear(), (sure = false))}>Clear the table</button>
+        <button onclick={() => (desk.clear(), (sure = false))}>Clear all pages</button>
       {:else}
-        <button onclick={() => ((sure = true), (desk.said = 'This also clears undo.'))}>Clear the table</button>
+        <button onclick={() => ((sure = true), (desk.said = 'This also clears undo.'))}>Clear all pages</button>
       {/if}
     </section>
   </div>
@@ -152,11 +152,11 @@
       <button class={['button', 'main', { missed }]} onclick={() => desk.save()}>{desk.saving && desk.host.share ? 'One moment' : work.saved ? 'Save again' : missed ? 'Save anyway' : 'Save'}</button>
       {#if desk.host.share}<button class="button share" onclick={() => desk.share()}><Icon name="share" />Share</button>{/if}
     {:else}
-      <p>{outputs ? sentence(desk.table) : 'No pages on the table. Undo brings them back.'}</p>
+      <p>{outputs ? sentence(desk.table) : 'No pages left. Undo brings them back.'}</p>
       <button class={['button', 'main', { off: !outputs }]} aria-disabled={!outputs} onclick={() => desk.make()}>Export {outputs > 1 ? `${outputs} PDFs` : 'PDF'}</button>
     {/if}
     <small>{work.state === 'ready' && desk.host.share ? 'It leaves this device only when you share it' : 'Nothing leaves this device'}</small>
-    {#if desk.kept !== 'yes'}<small>This table is not kept when you close</small>{/if}
+    {#if desk.kept !== 'yes'}<small>These pages are not kept when you close</small>{/if}
   </footer>
 </aside>
 
@@ -613,6 +613,10 @@
     aside:not(.open):has(.result) .pull {
       min-width: 44px;
       padding: 0 0 0 12px;
+    }
+    .result + .main {
+      padding: 0 14px;
+      font-size: 16px;
     }
   }
 </style>

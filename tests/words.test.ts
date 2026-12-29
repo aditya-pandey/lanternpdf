@@ -26,14 +26,14 @@ describe('what is said about black-outs', () => {
     expect(fileNames(table)).toEqual(['Lease blacked out.pdf']);
   });
   it('warns when another copy of the page still shows everything', () => {
-    const open = 'Lease.pdf: page 1 is on the table more than once, and not every copy is blacked out.';
+    const open = 'Lease.pdf: page 1 is there more than once, and not every copy is blacked out.';
     expect(said(run(add, copy, mark('p0')))).toEqual([picture, open]);
     expect(said(run(add, copy, mark('p0'), mark('c0')))).toEqual([picture]);
     expect(said(run(add, copy, mark('p0'), { do: 'remove', ids: ['c0'] }))).toEqual([picture]);
   });
   it('warns when copies of a page are blacked out in different places, because together they show it all', () => {
     const other: Op = { do: 'mark', page: 'c0', mark: { id: 'mc0', x: 0.5, y: 0, width: 0.5, height: 0.5 } };
-    expect(said(run(add, copy, mark('p0'), other))).toEqual([picture, 'Lease.pdf: page 1 is on the table more than once, and its copies are blacked out in different places.']);
+    expect(said(run(add, copy, mark('p0'), other))).toEqual([picture, 'Lease.pdf: page 1 is there more than once, and its copies are blacked out in different places.']);
   });
   it('says afterwards which other pages became pictures', () => {
     const table = run(add);
@@ -173,7 +173,7 @@ describe('scans', () => {
   it('are called by the number that stands on them', () => {
     const table = run(scan(1), scan(2));
     expect(alsoPictures(table, [{ source: 'v12', index: 0 }])).toMatch(/^Page B 2 was/);
-    expect(said(run(scan(1), scan(2), { do: 'copy', ids: ['q12'], as: ['c'], before: null }, mark('q12')))[1]).toBe('Scan 2026-12-26: page 2 is on the table more than once, and not every copy is blacked out.');
+    expect(said(run(scan(1), scan(2), { do: 'copy', ids: ['q12'], as: ['c'], before: null }, mark('q12')))[1]).toBe('Scan 2026-12-26: page 2 is there more than once, and not every copy is blacked out.');
   });
   it('lie beside files whose pages are all gone', () => {
     expect(filesOn(run(add, scan(1), { do: 'remove', ids: ['p0', 'p1'] }))).toEqual([{ place: 0, name: 'Lease.pdf', pages: [] }, { place: 1, name: 'Scan 2026-12-26', pages: ['q11'] }]);

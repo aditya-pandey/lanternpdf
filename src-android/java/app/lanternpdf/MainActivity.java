@@ -287,7 +287,7 @@ public final class MainActivity extends Activity {
             }
             files.giveUp();
             getPreferences(0).edit().putBoolean("careful", true).apply();
-            say("Lantern PDF stopped twice in a row. This phone may not have enough memory for what is on the table.\n\nTap here to go on without your last change.");
+            say("Lantern PDF stopped twice in a row. This phone may not have enough memory for all these pages.\n\nTap here to go on without your last change.");
             return true;
         }
     }

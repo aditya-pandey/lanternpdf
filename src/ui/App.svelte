@@ -31,9 +31,9 @@
   /** Judged by the table itself, because the ticket beside it takes a share of the window. */
   const narrow = $derived(room < 560);
   const empty = $derived(!desk.table.sources.length);
-  const home = $derived(ready && empty && !desk.book && !desk.scanning);
+  const home = $derived(ready && (empty || desk.atHome) && !desk.book && !desk.scanning);
   /** Something lies over the table and takes the whole window. */
-  const covered = $derived(!!desk.book || !!desk.scanning);
+  const covered = $derived(!!desk.book || !!desk.scanning || (home && !empty));
   const closeUp = $derived(desk.pageItems.find((p) => p.id === desk.looking));
 
   let started: Promise<void>;
@@ -53,7 +53,8 @@
   function goBack(): boolean {
     const { asking, guest } = desk;
     if (asking) return desk.dropLocked(), !guest;
-    if (ticket?.shut()) return true;
+    // Under the home screen or a file it is out of sight, and closing it would look like nothing.
+    if (!covered && ticket?.shut()) return true;
     const field = document.activeElement;
     if (field instanceof HTMLInputElement && !/^(checkbox|radio)$/.test(field.type) && !field.closest('.find')) return field.blur(), true;
     const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
@@ -125,8 +126,17 @@
   /** Coming back from the scanner, the table shows the first page that was scanned. */
   let scanned = false;
   $effect(() => {
-    if (scanned && !desk.scanning && !closeUp && !desk.book && desk.focus) void present(desk.focus);
+    if (scanned && !desk.scanning && !closeUp && !desk.book && !desk.atHome && desk.focus) void present(desk.focus);
     scanned = !!desk.scanning;
+  });
+
+  /** The keyboard goes along to the home screen, and back to the page it was on. */
+  let away = false;
+  $effect(() => {
+    const now = home && !empty;
+    if (now && !away) void tick().then(() => document.querySelector<HTMLElement>('.home')?.focus());
+    if (!now && away && !empty && !covered && !closeUp) void tick().then(() => table?.back());
+    away = now;
   });
 
   /** The element with the keyboard, and everything around it. */
@@ -159,6 +169,12 @@
       // Holding Enter must not press the button that takes this one's place, or pages would go by unseen.
       if ((event.repeat && /^(Enter|Escape)$/.test(event.key)) || scan?.key(event)) event.preventDefault();
       return;
+    }
+    if (home && !empty) {
+      if (main && event.key.toLowerCase() === 'o') void desk.pick();
+      else if (event.key === 'Escape') desk.backToTable();
+      else return;
+      return event.preventDefault();
     }
     if (target.matches('textarea, select, input:not([type=checkbox], [type=radio])')) {
       if (!main || !(target.matches('select') ? /^[sezy]$/i : /^[se]$/i).test(event.key)) return;
@@ -203,8 +219,9 @@
 
 <div class="app" {@attach keepFocus}>
   {#if !empty}
-    <header class={{ tight: room > 0 && room < 660, tiny: room > 0 && room < 350 }} inert={covered}>
-      <h1><span class="spoken">Lantern PDF</span><Logo tile /></h1>
+    <header class={{ tight: room > 0 && room < 820, small: room > 0 && room < 490, tiny: room > 0 && room < 350 }} inert={covered}>
+      <button class="button home-way" aria-label="Home" onclick={() => desk.goHome()}><Icon name="home" /><span class="label">Home</span></button>
+      <h1><span class="spoken">Lantern PDF</span><button class="logo-way" tabindex="-1" aria-hidden="true" title="Home" onclick={() => desk.goHome()}><Logo tile /></button></h1>
       {#if desk.pageItems.length}<Switch reading={false} onread={() => desk.readTable()} />{/if}
       <div class="tools">
         {#if !narrow && !closeUp}
@@ -214,8 +231,8 @@
           </span>
         {/if}
         <button class="button undo" aria-label="Undo" aria-disabled={!desk.canUndo} onclick={() => desk.undo()}><Icon name="undo" /></button>
-        <button class="button add scans" onclick={() => desk.scan()}><Icon name="scan" />Scan</button>
-        <button class="button add" onclick={() => desk.pick()}><Icon name="add" />Add files</button>
+        <button class="button add scans" aria-label="Scan" onclick={() => desk.scan()}><Icon name="scan" /><span class="label">Scan</span></button>
+        <button class="button add" aria-label="Add files" onclick={() => desk.pick()}><Icon name="add" /><span class="label">Add files</span></button>
       </div>
     </header>
   {/if}
@@ -223,7 +240,7 @@
   <div class="middle" role={home || covered ? undefined : 'main'} inert={covered} bind:clientWidth={room}>
     {#if !empty}
       <div class="under" inert={!!closeUp}><Table bind:this={table} {desk} {zoom} {narrow} /></div>
-      {#if closeUp}<Loupe bind:this={loupe} {desk} page={closeUp} {narrow} />{:else if desk.hand.size}<Hand {desk} narrow={room < 656} />{:else if !knows && desk.pageItems.length}
+      {#if closeUp}<Loupe bind:this={loupe} {desk} page={closeUp} {narrow} />{:else if desk.hand.size}<Hand {desk} narrow={room < 740} />{:else if !knows && desk.pageItems.length}
         <p class="tip">{narrow ? 'Tap a page to turn, move, copy or black it out.' : 'Click a page to turn, move, copy or black it out. Click between two pages to cut or add.'}</p>
       {/if}
     {/if}
@@ -240,7 +257,7 @@
   {/if}
   {#if home}<Home {desk} />{/if}
   {#if desk.asking}<Password {desk} asking={desk.asking} />{/if}
-  {#if over}<div class="over"><span>{desk.scanning && !desk.scanning.once ? 'Drop to scan or add' : desk.book || empty ? 'Drop to open' : 'Drop to add at the end'}</span></div>{/if}
+  {#if over}<div class="over"><span>{desk.scanning && !desk.scanning.once ? 'Drop to scan or add' : desk.book || empty || desk.atHome ? 'Drop to open' : 'Drop to add at the end'}</span></div>{/if}
   <div class="spoken" aria-live="polite">{#key desk.news}<span>{desk.news.said}</span>{/key}</div>
 </div>
 
@@ -267,6 +284,9 @@
   .tools {
     margin-left: auto;
   }
+  .home-way {
+    margin-left: -12px;
+  }
   .tools,
   .zoom {
     display: flex;
@@ -281,6 +301,25 @@
   /* The buttons need the whole width. The logo is on the home screen. */
   .tight h1 {
     display: none;
+  }
+  .tight .home-way {
+    width: 44px;
+    margin: 0 0 0 -4px;
+    padding: 0 12px;
+  }
+  .tight .home-way .label {
+    display: none;
+  }
+  /* Signs instead of words, so that everything keeps its size under a finger. */
+  .small .label {
+    display: none;
+  }
+  .small .add {
+    width: 44px;
+    padding: 0 12px;
+  }
+  .small .scans :global(svg) {
+    display: block;
   }
   .add,
   .zoom {
@@ -406,20 +445,27 @@
     .tight {
       padding: 0 8px;
     }
-    .tight .add {
+    .tight:not(.small) .add {
       padding: 0 10px;
     }
     .add + .add {
       margin-left: 6px;
     }
-    .tight .scans :global(svg) {
+    .tight:not(.small) .scans :global(svg) {
       display: none;
     }
-    .tiny .add {
-      padding: 0 7px;
+    .tiny {
+      gap: 2px;
+      padding: 0 6px;
     }
-    .tiny .add :global(svg) {
-      display: none;
+    .tiny .home-way {
+      margin: 0;
+    }
+    .tiny .undo {
+      padding: 0 12px;
+    }
+    .tiny .add + .add {
+      margin-left: 2px;
     }
     .opening,
     .problems {

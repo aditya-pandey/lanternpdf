@@ -67,7 +67,7 @@ By cable, for tests. This needs `adb`, which is in `platform-tools-latest-darwin
 1. On the phone, open **Settings**, then **About phone**, and tap **Build number** seven times.
 2. In **Settings**, **System**, **Developer options**, switch on **USB debugging**.
 3. Connect the phone and allow this computer when the phone asks.
-4. `adb devices` shows its number. Then `adb install "release/Lantern PDF 0.1.0 for Android.apk"`.
+4. `adb devices` shows its number. Then `adb install release/Lantern-PDF-Android.apk`.
 
 Switch USB debugging off again when you are done.
 

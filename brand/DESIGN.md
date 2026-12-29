@@ -1,6 +1,6 @@
 # Lantern PDF: the design system
 
-**Idea:** the logo is a paper lantern, and the light in it is a page. The app is that picture, large enough to work in: a violet night, a page, and yellow where the light falls.
+**Idea:** the logo is a paper lantern, and the light in it is a page. Page and fold together hide a D, for दीप (deep), a lamp, and दीप्ति (deepti), its glow. The app is that picture, large enough to work in: a violet night, a page, and yellow where the light falls.
 
 The values are in `src/ui/tokens.css`. Use the names, not a hex value. The exceptions are drawings (the logo, the pages on the home screen) and what lies on paper, because paper is white in every scheme: black-outs, their white outer line, the letters on a page that is dragged, and shadows.
 
@@ -8,7 +8,7 @@ The values are in `src/ui/tokens.css`. Use the names, not a hex value. The excep
 | Colour | In the logo | In the app |
 |---|---|---|
 | Violet `--violet`, `--act` | the tile, the night | What acts: the home screen, the export tile, Done, a chosen size, a lifted page's ring, the focus ring |
-| Yellow `--light`, `--land` | the lit paper | Where things stand or land: the ledge, the drop area, the landing marker, Export and Choose files |
+| Yellow `--light`, `--land` | the lit paper | Where things land: the drop area, the landing marker, Export and Choose files |
 | White `--paper` | the page | Pages, and what lies on the table |
 
 - Yellow only touches violet or ink, never white alone: it is 1.5 to 1 there. Letters on yellow are ink. There are two exceptions. The folded corner of a drawn page is yellow on any ground. And a found word on a page is marked with yellow like with a pen, tinted into the paper; the current one also has a violet ring (`--violet-ring`).
@@ -28,18 +28,24 @@ The values are in `src/ui/tokens.css`. Use the names, not a hex value. The excep
 - **A shadow means lifted.** Nothing else has one.
 
 ## Letters
-Archivo Narrow for everything but the name. 600 for headings and buttons, 400 for the rest. Large sizes are set tight. Numbers are all equally wide.
+Figtree for everything, the name included. 600 for headings and buttons, 400 for the rest. Large sizes are set tight. Numbers are all equally wide.
 
 ## Movement
 Things move as paper would: up, over, down. On the home screen the lantern unfolds once (under a second), and the whole screen is then lifted off like a page (460 ms). Pages slide in 190 ms. With reduced motion nothing moves or tilts.
 
 ## The home screen
-A violet night with the lantern in it, as large as the words leave room for. On narrow or low windows it goes, and the words stay. Below stands a lit ledge. Each page on it is one thing the app can do today, drawn as what it does to a page. The one that is pointed at is picked up and explained in one sentence. It is an index of abilities and not a menu. Everything starts with files or with paper, so there are two buttons: **Choose files** in yellow, and **Scan paper** as an outline, because most people come with files.
+A landing page, and a quiet one. The first screen has the lantern, one headline, one sentence and two buttons: **Choose files** in yellow, and **Scan paper** as an outline, because most people come with files. On a phone the lantern hangs above the headline. In a low window it goes, and the words stay.
 
-A new feature gets a page there only when it works.
+Below stands what the app can do, each with a small page drawn as what happens to it, a name and one sentence. They explain and are not buttons, as everything starts with files or with paper. A new feature gets a drawing there only when it works.
+
+Once there is something to go on with, a rounded panel of a deeper violet takes the lantern's place: **Back to your pages** in yellow, and the PDFs that were opened last. The lantern then stands small beside the name.
+
+Lantern PDF SDK, the toolkit for programmers, is named twice and nowhere else: **Developers** in the menu above, and a link in the footer. Its address is in `src/core/links.ts`.
+
+In the words people read there are pages and files. "Table" is only a name in the code.
 
 ## Icons
-`Icon.svelte`: 20 by 20, lines of 2, square ends, one colour. An icon always has its word next to it, except plus and minus, arrows, undo in the narrow header, and the cross that closes the contents or the search. Where only one of them fits, the word stays.
+`Icon.svelte`: 20 by 20, lines of 2, square ends, one colour. An icon always has its word next to it, except plus and minus, arrows, home, undo, scan and add in the narrow header, and the cross that closes the contents or the search. Where only one of them fits, the word stays, except in the narrow header, where five buttons have to be large enough for a finger.
 
 ## High contrast and dark
 Violet, yellow and paper are the same by day and by night. The other colours have a night value where they need one. In high contrast the colours come from the system, except paper, what is marked on it, and shadows. There the large lantern has one colour, and the small tile in the headers keeps its own. Text is at least 4.5 to 1 on each ground it is used on, and parts of controls 3 to 1. Measure again after changing a value.

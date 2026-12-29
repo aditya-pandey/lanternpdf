@@ -26,7 +26,7 @@ const SHARED = {
   title: 'Lantern PDF: free PDF tools, no upload',
   says: 'Read, merge, reorder, split, scan, black out and shrink PDFs in your browser. No account, and your files never leave your device.',
   picture: 'link-preview.png',
-  shows: 'All your PDFs on one table. Free. No account. No upload.',
+  shows: 'Everything your PDFs need. Free. No account. No upload.',
 };
 
 /** Adds the zero-upload policy, the words and picture of a shared link, and a service worker that knows every file the app needs. */

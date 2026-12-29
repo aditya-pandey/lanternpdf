@@ -50,7 +50,7 @@
 <main class="scan" aria-labelledby="scan">
   <header>
     <h1 id="scan">{sitting.once ? 'Lay flat' : 'Scan'}</h1>
-    <p>{#if sitting.of > 1 && (hand || sitting.reading)}Photo {sitting.nth} of {sitting.of}{:else if sitting.laid}{count(sitting.laid, 'page')} on the table{/if}</p>
+    <p>{#if sitting.of > 1 && (hand || sitting.reading)}Photo {sitting.nth} of {sitting.of}{:else if sitting.laid}{count(sitting.laid, 'page')} added{/if}</p>
     <button class="button" aria-disabled={sitting.finishing} onclick={() => sitting.leave()}><Icon name="shut" />Close</button>
   </header>
 
@@ -61,9 +61,9 @@
       {#if face}
         <canvas class="page" bind:this={canvas} style:width="{face.width * fits}px" style:height="{face.height * fits}px">The page laid flat</canvas>
       {/if}
-      {#if sitting.drawing || sitting.finishing}<p class="busy" role="status">{sitting.finishing ? 'Putting it on the table' : face ? 'Drawing' : 'Laying it flat'}</p>{/if}
+      {#if sitting.drawing || sitting.finishing}<p class="busy" role="status">{sitting.finishing ? 'Adding it' : face ? 'Drawing' : 'Laying it flat'}</p>{/if}
     {:else if sitting.reading || sitting.finishing}
-      <p class="busy" role="status">{sitting.reading ? 'Looking for the paper' : 'Putting it on the table'}</p>
+      <p class="busy" role="status">{sitting.reading ? 'Looking for the paper' : 'Adding it'}</p>
     {:else}
       <div class="empty">
         <svg viewBox="-16 -16 118 152" aria-hidden="true">
@@ -72,7 +72,7 @@
           <path class="line" d="M11 32h52M11 48h62M11 64h58M11 80h62M11 96h40" />
           <path class="mark" d="M-10 14V-10H14M72-10H96V14M96 106V130H72M14 130H-10V106" />
         </svg>
-        <h2>{sitting.laid ? `${count(sitting.laid, 'page')} on the table` : camera ? 'Photograph a page' : 'Turn photos of paper into pages'}</h2>
+        <h2>{sitting.laid ? `${count(sitting.laid, 'page')} added` : camera ? 'Photograph a page' : 'Turn photos of paper into pages'}</h2>
         <p>{camera ? 'Put it on something darker, and keep all four corners in view.' : 'Choose photos of papers, or drop them here. They stay on this device.'}</p>
         <div class="go">
           {#if camera}
@@ -91,7 +91,7 @@
 
   <footer>
     {#if sitting.leaving}
-      <p class="ask">{sitting.left > 1 ? 'These photos are' : 'This photo is'} not on the table yet.</p>
+      <p class="ask">{sitting.left > 1 ? 'These photos are' : 'This photo is'} not added yet.</p>
       <div class="row">
         <button class="button plain" onclick={() => sitting.leave(true)}>Leave without {sitting.left > 1 ? 'them' : 'it'}</button>
         <button class="button act" {@attach first} onclick={() => sitting.stay()}>Keep scanning</button>

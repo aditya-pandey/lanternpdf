@@ -141,8 +141,8 @@ async function reading(io: Io): Promise<string> {
   if (order()) throw new Error('reading put pages on the table');
   await press(/^Arrange$/, document.querySelector('.reader')!);
   const pages = await until('the table', () => !document.querySelector('.reader') && order());
-  await press(/^Clear the table$/);
-  await press(/^Clear the table$/);
+  await press(/^Clear all pages$/);
+  await press(/^Clear all pages$/);
   await until('an empty table', () => button(/^Choose files$/));
   await unmount(app);
   return `first page after ${took} ms, found "${word}", ${Math.round(inside * 100)}% ink under the mark, then ${pages}`;
@@ -190,8 +190,8 @@ async function scanning(io: Io): Promise<string> {
   await until(`the scans ${want}`, () => !document.querySelector('.scan') && order() === want);
   await press(/^Export PDF$/);
   await until('the export', () => saved.length || (button(/^Save$/)?.click(), false));
-  await press(/^Clear the table$/);
-  await press(/^Clear the table$/);
+  await press(/^Clear all pages$/);
+  await press(/^Clear all pages$/);
   await until('an empty table', () => button(/^Choose files$/));
   await unmount(app);
   return notes.join(', ');
@@ -240,8 +240,8 @@ async function drive(io: Io): Promise<string> {
   const took = `${hidden ? 'out of sight' : 'in view'} in ${Math.round(performance.now() - began)} ms`;
   const font = getComputedStyle(document.body).fontFamily.split(',')[0];
   const loaded = document.fonts.check(`16px ${font}`);
-  await press(/^Clear the table$/);
-  await press(/^Clear the table$/);
+  await press(/^Clear all pages$/);
+  await press(/^Clear all pages$/);
   await until('an empty table', () => button(/^Choose files$/));
   await unmount(app);
   return `${before} became ${moved.replace(/ (\S+)$/, ' / $1')}, exported ${took}, saved ${saved.join(' and ')}, font ${loaded ? 'loaded' : 'MISSING'}`;

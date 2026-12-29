@@ -1,11 +1,13 @@
 // Builds the Mac app and packs it for other people: npm run mac
+// npm run mac -- --universal makes one for Intel and Apple silicon. That needs `rustup target add x86_64-apple-darwin`.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const run = (cmd, ...args) => execFileSync(cmd, args, { stdio: 'inherit' });
-const app = 'src-tauri/target/release/bundle/macos/Lantern PDF.app';
+const both = process.argv.includes('--universal');
+const app = `src-tauri/target/${both ? 'universal-apple-darwin/' : ''}release/bundle/macos/Lantern PDF.app`;
 /** Without a whole seal macOS calls a downloaded app damaged, and nobody can open it. */
 const sealed = (path) => {
   execFileSync('codesign', ['--verify', '--deep', '--strict', path], { stdio: ['ignore', 'ignore', 'inherit'] });
@@ -13,14 +15,13 @@ const sealed = (path) => {
   if (id !== 'app.lanternpdf.desktop') throw new Error(`This is the test build (${id}).`);
 };
 
-run('npx', 'tauri', 'build', '--bundles', 'app');
+run('npx', 'tauri', 'build', '--bundles', 'app', ...(both ? ['--target', 'universal-apple-darwin'] : []));
 sealed(app);
 
-const { version } = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'));
-const zip = `release/Lantern PDF ${version} for Apple silicon.zip`;
+// The page links to this name. See src/core/links.ts.
+const zip = 'release/Lantern-PDF-Mac.zip';
 mkdirSync('release', { recursive: true });
-// The Android app lies there too.
-for (const old of readdirSync('release')) if (old.endsWith('for Apple silicon.zip')) rmSync(`release/${old}`);
+rmSync(zip, { force: true });
 run('ditto', '-c', '-k', '--keepParent', app, zip);
 const unpacked = mkdtempSync(join(tmpdir(), 'lantern-pdf-'));
 try {

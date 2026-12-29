@@ -431,7 +431,7 @@
     }
     event.preventDefault();
     const to = book.leafOf(n, link.page);
-    if (to === null) return say(`Page ${link.page + 1} of this file is not on the table.`);
+    if (to === null) return say(`Page ${link.page + 1} of this file is not among your pages.`);
     const from = { at: book.at, page: book.page };
     jump(await book.spot(to, link.at));
     back = { ...from, landed: to };
@@ -522,9 +522,10 @@
   {/if}
 {/snippet}
 
-<main class={['reader', { narrow, night: dark }]} aria-label={book.file ? book.name : 'Reading the table'} bind:clientWidth={whole}>
+<main class={['reader', { narrow, night: dark }]} aria-label={book.file ? book.name : 'Reading your pages'} bind:clientWidth={whole}>
   <header>
-    {#if !narrow}<h1><span class="spoken">Lantern PDF</span><Logo tile /></h1>{/if}
+    <button class="button home-way" aria-label="Home" onclick={() => desk.goHome()}><Icon name="home" />{#if !narrow}Home{/if}</button>
+    {#if whole >= 1000}<h1><span class="spoken">Lantern PDF</span><button class="logo-way" tabindex="-1" aria-hidden="true" title="Home" onclick={() => desk.goHome()}><Logo tile /></button></h1>{/if}
     <Switch reading busy={desk.arranging} {onarrange} />
     <h2 title={book.name || undefined}>{book.name}</h2>
     {#if !narrow}
@@ -539,7 +540,8 @@
       </span>
       <button class="button" aria-pressed={dark} onclick={() => ((dark = !dark), keep('lantern-pdf-dark', dark ? 'yes' : 'no'))}><Icon name="night" />Dark</button>
     {/if}
-    {#if book.file}<button class="button" onclick={() => desk.stopReading()}>{#if !narrow}<Icon name="shut" />{/if}Close</button>{/if}
+    <!-- Back to the table under it. Without one, the way back is home. -->
+    {#if book.file && desk.pageItems.length && !desk.atHome}<button class="button" aria-label="Close" onclick={() => desk.stopReading()}><Icon name="shut" />{#if !narrow}Close{/if}</button>{/if}
   </header>
 
   <div class="body">
@@ -633,6 +635,9 @@
   }
   h1 {
     margin-right: 12px;
+  }
+  .home-way {
+    margin-left: -12px;
   }
   h2 {
     flex: 1;
@@ -811,6 +816,9 @@
   }
   .narrow {
     grid-template-rows: 56px minmax(0, 1fr) auto;
+  }
+  .narrow .home-way {
+    margin: 0;
   }
   .narrow header {
     gap: 0;

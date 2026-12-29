@@ -1,0 +1,73 @@
+# Builds the Mac and the Windows app. A tag such as v0.1.0 also puts them into a release, as a draft that nobody sees until it is published.
+name: Apps
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: macos-latest, file: Lantern-PDF-Mac.zip }
+          - { on: windows-latest, file: Lantern-PDF-Windows.exe }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rustup update stable --no-self-update && rustup default stable
+      - name: Check how files are saved and links are opened
+        run: |
+          for part in save link; do rustc --edition 2024 --test "src-tauri/src/$part.rs" -o "$part-test.exe" && "./$part-test.exe"; done
+
+      - name: Build for Mac
+        if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin && npm run mac -- --universal
+
+      - name: Build for Windows
+        if: runner.os == 'Windows'
+        run: |
+          npx tauri build
+          mkdir -p release
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe release/Lantern-PDF-Windows.exe
+      - name: Install it on Windows and see that it runs
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process release/Lantern-PDF-Windows.exe -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Lantern PDF" -Filter *.exe | Where-Object Name -NotLike 'uninstall*' | Select-Object -First 1
+          $app = Start-Process $exe.FullName -PassThru
+          Start-Sleep 20
+          $app.Refresh()
+          if ($app.HasExited -or $app.MainWindowTitle -ne 'Lantern PDF') { throw "It does not run: $($app.HasExited) '$($app.MainWindowTitle)'" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $all = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $all.Width, $all.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$pwd/release/windows.png")
+          Stop-Process $app
+
+      - uses: actions/upload-artifact@v4
+        with: { name: '${{ runner.os }}', path: release, if-no-files-found: error }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: apps, merge-multiple: true }
+      - run: gh release create "$TAG" --draft --title "Lantern PDF ${TAG#v}" --notes "How to open an app the first time - https://github.com/$GITHUB_REPOSITORY#the-apps" apps/Lantern-PDF-Mac.zip apps/Lantern-PDF-Windows.exe
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}

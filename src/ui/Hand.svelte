@@ -119,7 +119,8 @@
       flex: 1 0 min-content;
       justify-content: flex-start;
       gap: 0 10px;
-      padding: 0 9px;
+      padding: 0 6px;
+      font-size: 15px;
     }
     .narrow div {
       flex: 99 1 auto;
@@ -132,6 +133,16 @@
     .narrow button {
       flex: 1 0 auto;
       min-width: 44px;
+      letter-spacing: -0.02em;
+    }
+  }
+  /* Seven words do not fit beside each other on a phone held upright. */
+  @media (max-width: 480px) and (max-height: 480px) {
+    .narrow div {
+      flex-wrap: wrap;
+    }
+    .narrow button {
+      flex-basis: 25%;
     }
   }
 </style>

@@ -1,7 +1,9 @@
 @font-face {
-  font-family: 'Archivo Narrow';
-  src: url('./archivo-narrow.woff2') format('woff2');
+  font-family: 'Figtree';
+  src: url('./figtree.woff2') format('woff2');
   font-weight: 400 700;
+  /* Its letters are wide. So sized, labels keep their room on small phones. */
+  size-adjust: 94%;
   font-display: swap;
 }
 
@@ -68,7 +70,7 @@
   --corner-l: 20px;
   /* The angle of a page that is in the hand. */
   --tilt: 15deg;
-  font: 400 16px/1.4 'Archivo Narrow', 'Arial Narrow', system-ui, sans-serif;
+  font: 400 16px/1.4 'Figtree', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
@@ -207,6 +209,13 @@ button {
 :focus-visible {
   outline: 3px solid var(--act);
   outline-offset: 2px;
+}
+
+/* The logo leads home as well. The button beside it says so to keyboards and screen readers. */
+.logo-way {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 /* One set of buttons for every view. */

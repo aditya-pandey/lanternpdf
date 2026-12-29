@@ -154,11 +154,11 @@ if __name__ == '__main__':
         words, right = name(88, 0, 392, first, second)
         parts, w = picture(art, first, 256)
         parts, w = picture(art, first, 256, right / 2 - w / 2, 0)
-        logo(f'stacked-{kind}', parts + words, right, 392)
+        logo(f'stacked-{kind}', parts + words, right, 392 + OVER)
 
         if kind != 'color-on-violet':
             words, right = name(148, 0, 148, first, second)
-            logo(f'wordmark-{kind}', words, right, 148)
+            logo(f'wordmark-{kind}', words, right, 148 + OVER)
 
     logo('symbol-color', tile())
     logo('symbol-color-on-violet', colour(1, 0, 1))

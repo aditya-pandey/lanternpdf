@@ -27,7 +27,7 @@ const bare = pack({
 });
 
 mkdirSync('release', { recursive: true });
-const apk = test ? `${out}/lantern-pdf-test.apk` : `release/Lantern PDF ${version} for Android.apk`;
+const apk = test ? `${out}/lantern-pdf-test.apk` : 'release/Lantern-PDF-Android.apk';
 if (test) sign(bare, apk, ...testKey());
 else {
   const key = process.env.LANTERN_PDF_KEY ?? join(process.env.HOME, 'Keys/lanternpdf.p12');

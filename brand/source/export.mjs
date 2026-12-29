@@ -109,20 +109,20 @@ writeFileSync('icons/android/play-store-512.png', await png(square, 512, 512, 1,
 writeFileSync('social/profile-picture-1024.png', await png(square, 1024, 1024, 1, true))
 
 // What people see of a shared link: 1200 x 630 for the website, 1280 x 640 for GitHub. Chat apps show it as small as a stamp, so it holds three things only.
-const font = readFileSync('../src/ui/archivo-narrow.woff2').toString('base64')
+const font = readFileSync('../src/ui/figtree.woff2').toString('base64')
 const lantern = read('logo/svg/lantern-pdf-symbol-color-on-violet').replace('viewBox="0 0 256 256"', 'viewBox="35 13 186 230"')
 for (const [width, height] of [[1200, 630], [1280, 640]]) {
   await page.setViewportSize({ width, height })
   await page.setContent(`<style>
-    @font-face { font-family: Archivo; src: url(data:font/woff2;base64,${font}); font-weight: 400 700 }
+    @font-face { font-family: Figtree; src: url(data:font/woff2;base64,${font}); font-weight: 400 700 }
     * { margin: 0; box-sizing: border-box }
-    body { width: ${width}px; height: ${height}px; padding: 58px 72px 106px; display: flex; flex-direction: column; justify-content: space-between; background: #5B17F2; font: 600 134px/.93 Archivo; letter-spacing: -.028em; color: #FFF }
+    body { width: ${width}px; height: ${height}px; padding: 58px 72px 106px; display: flex; flex-direction: column; justify-content: space-between; background: #5B17F2; font: 600 ${Math.round(width * .078)}px/1 Figtree; letter-spacing: -.028em; color: #FFF }
     svg { display: block; width: auto }
     body > svg:first-of-type { height: 46px; align-self: flex-start }
     h1 { font: inherit; padding-bottom: 52px }
     body > svg:last-of-type { position: absolute; right: 72px; top: 44px; height: ${height - 194}px; aspect-ratio: 186/230 }
     p { position: absolute; inset: auto 0 0; height: 106px; padding: 0 72px; background: #FFC91F; color: #14181B; font-size: 50px; line-height: 104px; letter-spacing: -.01em }
-  </style>${read('logo/svg/lantern-pdf-wordmark-color-on-dark')}<h1>All your PDFs<br>on one table.</h1>${lantern}<p>Free. No account. No upload.</p>`)
+  </style>${read('logo/svg/lantern-pdf-wordmark-color-on-dark')}<h1>Everything your<br>PDFs need.</h1>${lantern}<p>Free. No account. No upload.</p>`)
   await page.evaluate('document.fonts.ready')
   writeFileSync(`social/link-preview-${width}x${height}.png`, withoutAlpha(await page.screenshot()))
 }

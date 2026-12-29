@@ -7,6 +7,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { inflateSync } from 'node:zlib';
 import { unzipSync } from 'fflate';
 import { chromium } from 'playwright-core';
+import { again, againTouch } from './walk-home.mjs';
 import { locked, reads, readsBusy, readsRough, readsTouch } from './walk-reads.mjs';
 import { scan, scanRough, scanTouch } from './walk-scan.mjs';
 
@@ -233,10 +234,10 @@ async function rough({ context, page, problems }) {
   };
   await choose(page, 'Choose files', ['Invoice 0419.pdf']);
   await settled(page, 'A1');
-  await page.getByRole('button', { name: 'Clear the table' }).click();
+  await page.getByRole('button', { name: 'Clear all pages' }).click();
   await give('Add files', many(60, 'photo'));
   await page.locator('.opening').waitFor();
-  await page.getByRole('button', { name: 'Clear the table' }).click();
+  await page.getByRole('button', { name: 'Clear all pages' }).click();
   await page.getByRole('button', { name: 'Choose files' }).waitFor();
   await page.waitForTimeout(1500);
   assert.equal(await page.locator('[data-page]').count(), 0, 'a cleared table stays clear');
@@ -300,7 +301,7 @@ async function rough({ context, page, problems }) {
   });
   await choose(page, 'Add files', ['Invoice 0419.pdf']);
   await settled(page, 'A2 A3 B1');
-  assert.match(await alert(page), /could not keep the table/);
+  assert.match(await alert(page), /could not keep your pages/);
   assert.match(await page.locator('footer').textContent(), /not kept/);
   await page.reload();
   await settled(page, 'A2 A3');
@@ -325,9 +326,9 @@ async function kept({ context, page, problems }) {
   const undone = async (tab) => (await tab.locator('.undone span').textContent()).trim();
   const start = page.getByRole('button', { name: 'Choose files' });
   const clear = async () => {
-    await page.getByRole('button', { name: 'Clear the table' }).click();
+    await page.getByRole('button', { name: 'Clear all pages' }).click();
     await page.getByRole('button', { name: 'Keep it' }).waitFor();
-    await page.getByRole('button', { name: 'Clear the table' }).click();
+    await page.getByRole('button', { name: 'Clear all pages' }).click();
   };
 
   // A window that is not kept, and files that were undone there.
@@ -358,7 +359,7 @@ async function kept({ context, page, problems }) {
   });
   await give(page, ['Invoice 0419.pdf']);
   await settled(page, 'A1 A2 A3 B1');
-  has(await alerts(), /could not keep the table/, 'no room');
+  has(await alerts(), /could not keep your pages/, 'no room');
   await page.keyboard.press('ControlOrMeta+z');
   await page.keyboard.press('ControlOrMeta+z');
   same(await undone(page), 'The files you undid are still here, but this device could not keep everything.', 'undone where one file did not fit');
@@ -473,7 +474,7 @@ async function kept({ context, page, problems }) {
     same(await missing(part, false), 1, `files taken away for ${part}`);
     await page.reload();
     await page.locator('.problems').waitFor({ timeout: 4000 }).catch(() => {});
-    const lost = 'Your last table could not be brought back. The PDF engine did not start. Close Lantern PDF and open it again.';
+    const lost = 'Your last pages could not be brought back. The PDF engine did not start. Close Lantern PDF and open it again.';
     same(await alerts(), lost, `a table without ${part}`);
     const there = await start.waitFor({ timeout: 3000 }).then(() => true, () => false);
     same(there, true, `something on the screen without ${part}`);
@@ -526,7 +527,7 @@ async function careful({ context, page, problems }) {
   await page.waitForTimeout(300);
   assert.equal(await top(), before, 'joining stays where you are');
 
-  await page.locator('h1').click();
+  await page.locator('.app > header').click({ position: { x: 330, y: 34 } });
   await scrollTo(200);
   await page.keyboard.press('Delete');
   await page.waitForTimeout(150);
@@ -669,8 +670,8 @@ async function heard({ context, page, problems }) {
   assert.equal(await press('Gap before page 5: cut or add files'), 'Cut here');
   await keys(page, 'Escape');
   assert.match(await active(page), /^Page 2 of 11/, 'after leaving the gap menu');
-  assert.equal(await press('Clear the table'), 'Keep it');
-  assert.equal(await press('Keep it'), 'Clear the table');
+  assert.equal(await press('Clear all pages'), 'Keep it');
+  assert.equal(await press('Keep it'), 'Clear all pages');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Add files', exact: true }).click()]);
   await chooser.setFiles({ name: 'notes.docx', mimeType: 'application/msword', buffer: Buffer.from('x') });
   await page.locator('.problems').waitFor();
@@ -695,14 +696,14 @@ async function heard({ context, page, problems }) {
   assert.match((await news('Escape', 'Home', 'c')).at(-1), /nothing before the first page/);
   step('screen reader: every action is spoken, also when it repeats');
 
-  await press('Clear the table');
-  assert.equal(await press('Clear the table'), 'Choose files');
+  await press('Clear all pages');
+  assert.equal(await press('Clear all pages'), 'Choose files');
   await choose(page, 'Choose files', ['Invoice 0419.pdf']);
   await settled(page, 'A1');
   await keys(page, 'Delete');
   await page.getByRole('button', { name: 'Export PDF' }).focus();
-  assert.match((await news('Enter')).at(-1) ?? '', /^No pages on the table/, 'an empty export says why');
-  assert.match(await page.locator('footer').textContent(), /No pages on the table/);
+  assert.match((await news('Enter')).at(-1) ?? '', /^No pages left/, 'an empty export says why');
+  assert.match(await page.locator('footer').textContent(), /No pages left/);
   await keys(page, 'ControlOrMeta+z');
   await settled(page, 'A1');
   await choose(page, 'Add files', ['Site plans.pdf']);
@@ -827,7 +828,7 @@ async function plain({ context, page, problems }) {
   assert.ok((await box(page.locator('.hand'))).y >= header.y + header.height, 'the lifted bar stays below the header');
   const lines = await page.locator('.lines button').evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((b) => [b.top, b.bottom]));
   assert.ok(lines.length === 2 && lines[1][0] >= lines[0][1], 'lines in the ticket do not overlap');
-  await page.getByRole('button', { name: 'Clear the table' }).tap();
+  await page.getByRole('button', { name: 'Clear all pages' }).tap();
   assert.ok((await box(page.getByRole('button', { name: 'Keep it' }))).width >= 44);
   await page.getByRole('button', { name: 'Close ticket' }).tap();
   await page.getByRole('button', { name: 'Put back' }).tap();
@@ -1510,9 +1511,9 @@ async function sure({ context, page, problems }) {
   const same = (now, want, about) => { if (now !== want) wrong.push(`${about}: ${now} instead of ${want}`); };
   const gap = (name) => page.getByRole('button', { name: `Gap ${name}: cut or add files`, exact: true });
   const fresh = async (...names) => {
-    if (await page.getByRole('button', { name: 'Clear the table' }).count()) {
-      await page.getByRole('button', { name: 'Clear the table' }).click();
-      const really = page.getByRole('button', { name: 'Clear the table' });
+    if (await page.getByRole('button', { name: 'Clear all pages' }).count()) {
+      await page.getByRole('button', { name: 'Clear all pages' }).click();
+      const really = page.getByRole('button', { name: 'Clear all pages' });
       if (await really.count()) await really.click();
     }
     await choose(page, 'Choose files', names);
@@ -1621,7 +1622,8 @@ async function sure({ context, page, problems }) {
   await page.waitForTimeout(250);
   same(await order(page), `${all} A2`, 'a gap at the end stays at the end after copying');
   await fresh('Lease agreement.pdf');
-  await page.getByRole('banner').getByRole('heading', { name: 'Lantern PDF' }).click();
+  // An empty spot of the bar.
+  await page.locator('.app > header').click({ position: { x: 330, y: 34 } });
   await page.evaluate(() => document.activeElement.blur());
   await keys(page, 'Backspace');
   await page.waitForTimeout(250);
@@ -1726,23 +1728,15 @@ const letGo = (page) => page.evaluate(() => document.querySelector('.home').getA
 
 async function home({ context, page, problems }) {
   page.setDefaultTimeout(6000);
-  const ledge = page.getByRole('list', { name: 'What it does' }).getByRole('button');
-  const about = page.locator('p.about');
-  assert.equal(await ledge.count(), 9);
-  const first = await about.textContent();
-  for (const button of await ledge.all()) {
-    await button.hover();
-    const told = await about.textContent();
-    assert.notEqual(told, first);
-    // The same sentence is read out with the button, for people who do not see the text change.
-    const id = await button.getAttribute('aria-describedby');
-    assert.equal((await page.locator(`#${id}`).textContent()).trim(), told.trim());
-  }
-  await ledge.nth(6).click();
-  await page.mouse.move(700, 120);
-  assert.match(await about.textContent(), /black box/, 'the chosen one stays');
-  assert.equal(await ledge.nth(6).getAttribute('aria-pressed'), 'true');
-  step('home: every ability says what it does, by mouse and to a screen reader');
+  const can = page.getByRole('list', { name: 'What it does' });
+  assert.equal(await can.getByRole('listitem').count(), 9);
+  const look = await page.getByRole('heading', { name: 'What it does' }).boundingBox();
+  assert.ok(look.y > 600 && look.y + look.height <= 900, 'the headline has the first screen, and what follows looks in');
+  // The toolkit for programmers is named in the menu and in the footer, and nowhere else. Without an address it is not named at all.
+  const dev = await page.locator('.home a', { hasText: /develop/i }).evaluateAll((all) => all.map((a) => [a.href, a.closest('header, footer')?.localName]));
+  if (dev.length) assert.deepEqual(dev, [[dev[0][0], 'header'], [dev[0][0], 'footer']]);
+  assert.doesNotMatch(await page.locator('.home .words, .home .can').allTextContents().then((all) => all.join(' ')), /develop|toolkit/i);
+  step('home: one headline, nine abilities, and developers in the menu and the footer only');
 
   // A file that cannot be opened is answered in place, and the headline stays readable.
   const [wrong] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Choose files' }).click()]);
@@ -1751,12 +1745,8 @@ async function home({ context, page, problems }) {
   assert.match(await alert(page), /notes\.docx/);
   const [headline, message] = [await page.getByRole('heading', { level: 2 }).boundingBox(), await page.locator('.problems').boundingBox()];
   assert.ok(message.y >= headline.y + headline.height, 'the message lies under the headline');
-  await ledge.nth(6).click();
-  assert.equal(await page.locator('.problems').count(), 0);
-  assert.match(await about.textContent(), /black box/, 'asking what a page does puts the message away');
-  const [again] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Choose files' }).click()]);
-  await again.setFiles([{ name: 'notes.docx', mimeType: 'application/msword', buffer: Buffer.from('hello') }]);
   await page.getByRole('button', { name: 'Dismiss' }).click();
+  assert.equal(await page.locator('.problems').count(), 0);
   assert.equal(await active(page), 'Choose files');
 
   // While it is lifted off, nothing may happen on the table that nobody can see yet.
@@ -1846,25 +1836,24 @@ async function home({ context, page, problems }) {
 
 async function homeTouch({ context, page, problems }) {
   page.setDefaultTimeout(6000);
-  const row = page.getByRole('list', { name: 'What it does' });
-  await page.waitForTimeout(1200); // the ledge grows when the app opens
   for (const [width, height] of [[390, 844], [320, 568], [760, 360]]) {
     await page.setViewportSize({ width, height });
-    for (const end of [0, 1e4]) {
-      await row.evaluate((r, x) => (r.scrollLeft = x), end);
-      await page.waitForTimeout(80);
-      const b = await row.boundingBox();
-      for (const x of [2, width / 2, width - 2]) {
-        const seen = await shade(page, Math.floor(x), Math.floor(b.y + b.height - 3));
-        assert.ok([0xff, 0xc9, 0x1f].every((c, i) => Math.abs(c - seen[i]) < 4), `the ledge is whole at ${width}, scrolled to ${end}: ${seen}`);
-      }
+    await page.waitForTimeout(150);
+    await page.locator('.home').evaluate((h) => h.scrollTo(0, 0));
+    for (const name of ['Choose files', 'Scan paper']) {
+      const b = await page.getByRole('button', { name }).boundingBox();
+      assert.ok(b.y >= 0 && b.y + b.height <= height && b.x >= 0 && b.x + b.width <= width, `${name} is on the first screen at ${width} x ${height}`);
     }
-    for (const button of await row.getByRole('button').all()) {
-      await button.tap();
-      assert.equal(await button.getAttribute('aria-pressed'), 'true');
-      const b = await button.boundingBox();
-      assert.ok(b.width >= 44 && b.height >= 44);
+    const middles = await page.locator('.home header svg, .home nav a:visible').evaluateAll((all) => all.map((e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; }));
+    assert.ok(middles.length > 1 && Math.max(...middles) - Math.min(...middles) < 4, `the menu is in one row with the name at ${width}`);
+    assert.ok(await page.locator('.home a:visible[href="https://dev.example"]').count(), `developers find their way at ${width}`);
+    for (const link of await page.locator('.home a:visible').all()) {
+      await link.scrollIntoViewIfNeeded();
+      const b = await link.boundingBox();
+      assert.ok(b.height >= 40 && b.x >= 0 && b.x + b.width <= width, `${await link.textContent()} is whole at ${width}`);
     }
+    assert.equal(await page.locator('.home').evaluate((h) => h.scrollWidth), width, `nothing is wider than ${width}`);
+    await page.locator('.home').evaluate((h) => h.scrollTo(0, 0));
   }
   await page.screenshot({ path: `${out}/home-phone.png` });
   await page.setViewportSize({ width: 320, height: 568 });
@@ -1872,7 +1861,7 @@ async function homeTouch({ context, page, problems }) {
   await wrong.setFiles([{ name: 'Scan_2026_12_25_Rental_agreement_signed_both_parties.pdf', mimeType: 'application/pdf', buffer: Buffer.from('hello') }]);
   await page.locator('.home .problems').waitFor();
   assert.equal(await page.locator('.home').evaluate((h) => h.scrollWidth), 320, 'a long file name does not make the screen wider');
-  step('home on a phone: the row of pages moves, the ledge stays');
+  step('home on a phone: both buttons are on the first screen, and nothing is cut off');
   assert.deepEqual(problems, []);
   await context.close();
 }
@@ -2106,8 +2095,8 @@ try {
   const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 };
   const wide = { viewport: { width: 1280, height: 900 } };
   const only = process.argv.slice(2);
-  const walks = [[home, wide], [homeTouch, phone], [arrive, wide], [heed, wide], [heedTouch, phone], [desk, { viewport: { width: 1280, height: 1000 } }], [touch, phone], [rough, wide], [kept, wide], [careful, wide], [far, phone], [calm, wide], [heard, wide], [steady, wide], [plain, phone], [loupe, wide], [loupeTouch, phone], [boxes, wide], [boxesTouch, phone], [photo, wide], [sizes, wide], [sizesTouch, phone], [halves, wide], [sure, wide], [reads, wide], [readsRough, wide], [readsBusy, wide], [readsTouch, phone], [locked, wide], [scan, wide], [scanRough, wide], [scanTouch, phone], [big, wide]];
-  const tools = { choose, step, said, active, settled, order, cell, exported, alert };
+  const walks = [[home, wide], [homeTouch, phone], [again, wide], [againTouch, phone], [arrive, wide], [heed, wide], [heedTouch, phone], [desk, { viewport: { width: 1280, height: 1000 } }], [touch, phone], [rough, wide], [kept, wide], [careful, wide], [far, phone], [calm, wide], [heard, wide], [steady, wide], [plain, phone], [loupe, wide], [loupeTouch, phone], [boxes, wide], [boxesTouch, phone], [photo, wide], [sizes, wide], [sizesTouch, phone], [halves, wide], [sure, wide], [reads, wide], [readsRough, wide], [readsBusy, wide], [readsTouch, phone], [locked, wide], [scan, wide], [scanRough, wide], [scanTouch, phone], [big, wide]];
+  const tools = { out, choose, step, said, active, settled, order, cell, exported, alert };
   const chosen = await Promise.all(walks.filter(([walk]) => !only.length || only.includes(walk.name)).map(async ([walk, options]) => ({ walk, tab: await open(options) })));
   stop();
   for (const { tab } of chosen) {

@@ -46,4 +46,9 @@
       padding: 0 11px;
     }
   }
+  @media (max-width: 350px) {
+    button {
+      padding: 0 6px;
+    }
+  }
 </style>

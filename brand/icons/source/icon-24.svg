@@ -5,7 +5,7 @@
   <path fill="#FFC91F" d="M9 6 H15 L16 7 H8 Z"/>
   <path fill="#FFC91F" d="M7 8 V17 L3 13.5 V11.5 Z"/>
   <path fill="#FF8A1F" d="M17 8 V17 L21 13.5 V11.5 Z"/>
-  <path fill="#FFFFFF" d="M8 8 H12 V12 H16 V17 H8 Z"/>
+  <path fill="#FFFFFF" d="M8 8 H12 V12 H16 V14 L13 17 H8 Z"/>
   <path fill="#FFC91F" d="M13 8 L16 11 H13 Z"/>
   <path fill="#FF8A1F" d="M8 18 H16 L15 19 H9 Z"/>
   <path fill="#FFC91F" d="M9 20 H15 V22 H9 Z"/>

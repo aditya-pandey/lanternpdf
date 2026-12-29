@@ -274,7 +274,7 @@ export async function scanRough({ page, problems, context }, { step, choose, act
   const { usage } = await disk.send('Storage.getUsageAndQuota', { origin });
   await disk.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: usage + Math.round(statSync(`${samples}/Paper letter.jpg`).size * 1.6) });
   await Promise.all([page.waitForEvent('filechooser'), button(page, 'Next page').click()]);
-  await page.locator('.problems', { hasText: 'could not keep the table' }).waitFor();
+  await page.locator('.problems', { hasText: 'could not keep your pages' }).waitFor();
   await page.waitForTimeout(200);
   assert.deepEqual(await onDevice(page), { photos: 1, changes: 0 }, 'the photo stays, because its page is not stored');
   await page.reload();
@@ -288,8 +288,8 @@ export async function scanRough({ page, problems, context }, { step, choose, act
   assert.equal(await page.locator('.problems').count(), 0, 'nothing says any more that the photo is in the scanner');
   await page.waitForTimeout(200);
   assert.deepEqual(await onDevice(page), { photos: 0, changes: 1 });
-  await page.getByRole('button', { name: 'Clear the table' }).click();
-  await page.getByRole('button', { name: 'Clear the table' }).click();
+  await page.getByRole('button', { name: 'Clear all pages' }).click();
+  await page.getByRole('button', { name: 'Clear all pages' }).click();
   step('scan: with no room for its page, the accepted photo stays on the device until there is');
 
   await give(page, () => page.getByRole('button', { name: 'Scan paper' }).click(), ['Broken.jpg', 'Paper receipt.jpg']);
@@ -348,8 +348,8 @@ export async function scanRough({ page, problems, context }, { step, choose, act
   await settled(page, 'A1 A2');
   assert.equal(await page.locator('.scan').count(), 0, 'it comes back once');
   step('scan: an accepted photo comes back when the browser was closed before its page was made');
-  await page.getByRole('button', { name: 'Clear the table' }).click();
-  await page.getByRole('button', { name: 'Clear the table' }).click();
+  await page.getByRole('button', { name: 'Clear all pages' }).click();
+  await page.getByRole('button', { name: 'Clear all pages' }).click();
 
   // A photo that already lies on the table, with keys only.
   await choose(page, 'Choose files', ['Lease agreement.pdf', 'Paper letter.jpg']);
@@ -396,7 +396,7 @@ export async function scanRough({ page, problems, context }, { step, choose, act
   await flat(page);
   const [cancelled] = await Promise.all([page.waitForEvent('filechooser'), button(page, 'Next page').click()]);
   assert.ok(cancelled);
-  await page.waitForFunction(() => document.querySelector('.scan header p').textContent.trim() === '1 page on the table');
+  await page.waitForFunction(() => document.querySelector('.scan header p').textContent.trim() === '1 page added');
   await drop(page, ['Invoice 0419.pdf', 'Paper receipt.jpg']);
   await found(page);
   await button(page, 'Straighten').click();
@@ -448,7 +448,7 @@ export async function scanTouch({ page, problems, context }, { step, settled }) 
   await flat(page);
   const [closed] = await Promise.all([page.waitForEvent('filechooser'), button(page, 'Next page').tap()]);
   assert.ok(closed);
-  await page.waitForFunction(() => document.querySelector('.scan header p').textContent.trim() === '2 pages on the table');
+  await page.waitForFunction(() => document.querySelector('.scan header p').textContent.trim() === '2 pages added');
   assert.deepEqual(await small(), []);
   await button(page, 'Done').tap();
   await over(page);

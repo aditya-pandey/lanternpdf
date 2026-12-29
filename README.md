@@ -5,30 +5,38 @@
 
 # Lantern PDF
 
-Read a PDF, or put the pages of many PDFs and photos in order on one table, black out what is private, and export one file that fits. Free, without an account. Your files never leave your device.
+Read a PDF, or put the pages of many PDFs and photos in order, black out what is private, and export one file that fits. Free, without an account. Your files never leave your device.
 
 **Use it in the browser: [lanternpdf.netlify.app](https://lanternpdf.netlify.app)**
 
-![The home screen: "All your PDFs on one table", two buttons and nine pages that show what the app can do](docs/pictures/home.png)
+![The home screen: "Everything your PDFs need", two buttons and a small drawing for each thing the app can do](docs/pictures/home.png)
 
 - **Read** with search, chapters, copying and dark pages
-- **Merge, reorder, split and turn** pages from many files on one table
+- **Merge, reorder, split and turn** pages from many files
 - **Scan** paper with the phone's camera, or from photos
 - **Black out** what is private. What lies under a box stays out of the new file, and that is checked before it is saved
 - **Fit a size**: 200 KB, 2 MB or a limit of your own
 - **Remove hidden data**: names on comments, camera location, old titles
 
-It runs in the browser, as a Mac app and as an Android app. This is version 0.1, and there are no finished downloads of the apps yet: see [Building it](#building-it). What comes next is in [ROADMAP.md](ROADMAP.md).
+It runs in the browser, and as an [app](#the-apps) for Mac, Windows and Android. What comes next is in [ROADMAP.md](ROADMAP.md).
 
-![The table: pages of three PDFs side by side, and the ticket with the export](docs/pictures/table.png)
+![The pages of three PDFs side by side, and the ticket with the export](docs/pictures/table.png)
+
+## The apps
+
+Finished apps lie under [Releases](https://github.com/aditya-pandey/lanternpdf/releases/latest). Each system asks once, the first time you open an app that does not come from its own store:
+
+- **[Mac](#open-it-on-a-mac-the-first-time):** allow it in System Settings
+- **Windows:** choose **More info**, then **Run anyway**. Windows 10 or 11. The app installs for you alone and needs no administrator
+- **[Android](#android-app):** allow the app you opened the file with to install others
 
 ## Mac app
 
-Needs a Mac with Apple silicon and macOS 13.3 or later.
+Needs macOS 13.3 or later.
 
-### The first time you open it
+### Open it on a Mac the first time
 
-The app is not registered with Apple, which costs $99 a year. macOS therefore stops it once when it came from the internet or by AirDrop:
+macOS stops the app once when it came from the internet or by AirDrop:
 
 1. Move **Lantern PDF** to your **Applications** folder.
 2. Open it. macOS says it was not opened. Choose **Done**, not Move to Trash.
@@ -41,7 +49,9 @@ On macOS 13 and 14 you can instead Control-click the app and choose **Open**.
 
 ### Reading
 
-Open one PDF and it is there to be read: one smooth scroll, with search, contents, links, copying and dark pages. Open it again later and you are back where you stopped. A locked PDF asks for its password, which is not kept. Reading changes nothing and adds nothing to your table. **Arrange** puts the file on the table.
+Open one PDF and it is there to be read: one smooth scroll, with search, contents, links, copying and dark pages. Open it again later and you are back where you stopped. A locked PDF asks for its password, which is not kept. Reading changes nothing and adds nothing to your pages. **Arrange** puts the file among them.
+
+**Home** is always at the top left. It leaves your pages as they are, and lists the PDFs you opened last, so one press opens them again. For that, Lantern PDF keeps a copy of up to 10 files (300 MB together, none above 100 MB) on this device only. Take single files off the list, or clear it, and the copies are gone.
 
 Scans are pictures, so their words cannot be searched or copied. The same goes for a page you put a black box on, here and in the file you export.
 
@@ -51,11 +61,11 @@ Scans are pictures, so their words cannot be searched or copied. The same goes f
 
 Then choose colour, grey, black and white, or the photo's own light, and go on with the next page. Every scan is a page like any other: move it, black things out, merge it, export it under 200 KB. To set the corners again later, open the page and choose **Adjust scan**. **Straighten** does the same for a photo you added as a file.
 
-The photo itself stays on your device with your table, until you clear it. The exported PDF holds only the finished page: nothing from around the paper, and not where the photo was taken.
+The photo itself stays on your device with your pages, until you clear it. The exported PDF holds only the finished page: nothing from around the paper, and not where the photo was taken.
 
 ### Getting files in
 
-- Drag PDFs, JPEGs and PNGs into the window. They are added at the end. One PDF on its own opens to be read while the table is empty.
+- Drag PDFs, JPEGs and PNGs into the window. They are added at the end. One PDF on its own opens to be read while nothing else is open.
 - In Finder, Control-click a file and choose **Open With**, then **Lantern PDF**.
 - Drop files on the Lantern PDF icon in the Dock.
 - Choose **Add files**, or press Cmd O.
@@ -70,7 +80,7 @@ For phones and tablets with Android 10 or later. The app has no right to use the
 
 It is not in an app store. Tap the APK on the phone, and Android asks once whether the app you opened it with may install others.
 
-- **Open a PDF from another app:** choose **Open with** or **Share**, then Lantern PDF. One PDF opens to be read, several lie on the table.
+- **Open a PDF from another app:** choose **Open with** or **Share**, then Lantern PDF. One PDF opens to be read, several are shown page by page.
 - **Scan** opens the phone's own camera. Lantern PDF gets that one photo and has no right to the camera itself.
 - **Save** asks where the PDF shall go. **Share** hands it to another app, such as mail or chat.
 - **Back** closes one thing at a time, and leaves the app last.
@@ -105,7 +115,7 @@ How the code is put together, and the rules it keeps, is in [CLAUDE.md](CLAUDE.m
 
 ## Built with
 
-[PDFium](https://pdfium.googlesource.com/pdfium/) through [EmbedPDF](https://www.embedpdf.com), [pdf-lib](https://github.com/cantoo-scribe/pdf-lib), [Svelte](https://svelte.dev) and [Tauri](https://tauri.app). The letters are Archivo Narrow, under the SIL Open Font License (`src/ui/archivo-narrow.LICENSE.txt`).
+[PDFium](https://pdfium.googlesource.com/pdfium/) through [EmbedPDF](https://www.embedpdf.com), [pdf-lib](https://github.com/cantoo-scribe/pdf-lib), [Svelte](https://svelte.dev) and [Tauri](https://tauri.app). The letters are Figtree, under the SIL Open Font License (`src/ui/figtree.LICENSE.txt`).
 
 ## Licence
 
