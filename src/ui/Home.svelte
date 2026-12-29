@@ -392,6 +392,18 @@
       height: 17px;
     }
   }
+  /* Many Android phones are 360 wide. */
+  @media (max-width: 374px) {
+    nav {
+      --pad: 6px;
+    }
+    nav > * {
+      font-size: 15px;
+    }
+    h1 :global(.word) {
+      height: 16px;
+    }
+  }
   @media (max-width: 359px) {
     nav a + a {
       display: none;

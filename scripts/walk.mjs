@@ -1841,7 +1841,7 @@ async function home({ context, page, problems }) {
 
 async function homeTouch({ context, page, problems }) {
   page.setDefaultTimeout(6000);
-  for (const [width, height] of [[390, 844], [375, 667], [320, 568], [760, 360]]) {
+  for (const [width, height] of [[390, 844], [375, 667], [360, 780], [320, 568], [760, 360]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(150);
     await page.locator('.home').evaluate((h) => h.scrollTo(0, 0));
@@ -1865,6 +1865,19 @@ async function homeTouch({ context, page, problems }) {
     assert.equal(await page.locator('.home').evaluate((h) => h.scrollWidth), width, `nothing is wider than ${width}`);
     await page.locator('.home').evaluate((h) => h.scrollTo(0, 0));
   }
+  // Phones come in every width, so the menu is looked at in all of them.
+  const broken = [];
+  for (let width = 320; width <= 620; width += 2) {
+    await page.setViewportSize({ width, height: 780 });
+    const [apart, over] = await page.locator('.home').evaluate((home) => {
+      const all = [...home.querySelectorAll('header .word, nav a')].map((e) => e.getBoundingClientRect()).filter((b) => b.width);
+      const middles = all.map((b) => (b.top + b.bottom) / 2);
+      return [Math.max(...middles) - Math.min(...middles), Math.max(...all.map((b) => b.right)) - innerWidth];
+    });
+    if (apart > 4 || over > 0) broken.push(width);
+  }
+  assert.deepEqual(broken, [], 'widths at which the menu leaves its row beside the name');
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${out}/home-phone.png` });
   await page.setViewportSize({ width: 320, height: 568 });
   const [wrong] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Choose files' }).tap()]);
