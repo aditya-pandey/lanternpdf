@@ -10,6 +10,14 @@
         <data android:mimeType="application/pdf" />
       </intent-filter>
     </activity>
+    <!-- Off, until the walk "opener" needs a second app that opens PDFs. -->
+    <activity-alias android:name=".View" android:targetActivity=".Receive" android:exported="true" android:enabled="false">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" android:mimeType="application/pdf" />
+      </intent-filter>
+    </activity-alias>
     <activity android:name=".Hand" android:exported="true" />
     <provider android:name=".Odd" android:authorities="other.app.odd" android:exported="false" android:grantUriPermissions="true" />
     <provider android:name=".Cloud" android:authorities="other.app.cloud" android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">

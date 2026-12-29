@@ -40,6 +40,12 @@ export interface HostBridge {
   careful?: boolean;
   /** What happened while the app was closed. */
   onNews?(say: (said: string) => void): void;
+  /** Which app opens PDFs on this device. Left out in a browser, where a page has no say in it. */
+  opener?: {
+    isOurs(): Promise<boolean>;
+    /** Asks the device, which asks the person. Resolves to what is left for them to do, or null. */
+    make(): Promise<string | null>;
+  };
   /** Opens a web address outside the app. Left out where an ordinary link does that by itself. */
   openLink?(url: string): Promise<void>;
 }

@@ -7,6 +7,8 @@ import android.content.ComponentName;
 import android.content.ContentProviderClient;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
 import android.net.Uri;
@@ -18,6 +20,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -28,6 +31,7 @@ import java.io.FileOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -535,6 +539,79 @@ final class Files {
             .show();
     }
 
+    // The app that opens PDFs
+
+    private static Intent toView(Uri pdf) {
+        return new Intent(Intent.ACTION_VIEW).setDataAndType(pdf, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    }
+
+    /** The app that opens every PDF without a question, or null when Android asks each time. */
+    private ResolveInfo opener() {
+        PackageManager apps = activity.getPackageManager();
+        // Only its kind counts here. Nobody opens this address.
+        Intent view = toView(Uri.parse("content://" + activity.getPackageName() + "/any.pdf"));
+        ResolveInfo first = apps.resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY);
+        if (first == null) return null;
+        // The window with the question is an activity too, but none that opens PDFs.
+        for (ResolveInfo one : apps.queryIntentActivities(view, PackageManager.MATCH_DEFAULT_ONLY))
+            if (one.activityInfo.packageName.equals(first.activityInfo.packageName) && one.activityInfo.name.equals(first.activityInfo.name)) return first;
+        return null;
+    }
+
+    private boolean isOpener() {
+        ResolveInfo now = opener();
+        return now != null && activity.getPackageName().equals(now.activityInfo.packageName);
+    }
+
+    /** Android lets no app make itself the one. It asks when a PDF is opened, so one is opened. Another app that was chosen before has to go first. */
+    private void makeOpener(Runnable done, Runnable fault) {
+        ResolveInfo now = opener();
+        boolean taken = now != null && !isOpener();
+        String other = taken ? now.loadLabel(activity.getPackageManager()).toString() : null;
+        new AlertDialog.Builder(activity)
+            .setTitle(taken ? other + " opens your PDFs now" : "Choose Lantern PDF, then Always")
+            .setMessage(taken
+                ? "Its settings open next. Look there for Open by default or Set as default, and clear it. Then come back and tap the button again."
+                : "Android asks next which app opens PDFs.")
+            .setPositiveButton(taken ? "Open settings" : "Continue", (window, which) -> {
+                try {
+                    activity.startActivity(taken
+                        ? new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", now.activityInfo.packageName, null))
+                        : toView(testPage()));
+                    done.run();
+                } catch (IOException | RuntimeException e) {
+                    fault.run();
+                }
+            })
+            .setNegativeButton(android.R.string.cancel, (window, which) -> done.run())
+            .setOnCancelListener(window -> done.run())
+            .show();
+    }
+
+    /** A small PDF for whichever app is chosen. This one does not open it: it only comes back to the front. */
+    private Uri testPage() throws IOException {
+        String words = "BT /F 20 Tf 60 740 Td (This page only asked which app opens your PDFs.) Tj ET";
+        String[] parts = {
+            "<</Type/Catalog/Pages 2 0 R>>",
+            "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>>",
+            "<</Length " + words.length() + ">>stream\n" + words + "\nendstream",
+            "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+        };
+        StringBuilder all = new StringBuilder("%PDF-1.4\n"), table = new StringBuilder("xref\n0 6\n0000000000 65535 f \n");
+        for (int i = 0; i < parts.length; i++) {
+            table.append(String.format(Locale.ROOT, "%010d 00000 n \n", all.length()));
+            all.append(i + 1).append(" 0 obj\n").append(parts[i]).append("\nendobj\n");
+        }
+        int at = all.length();
+        all.append(table).append("trailer<</Size 6/Root 1 0 R>>\nstartxref\n").append(at).append("\n%%EOF\n");
+        File file = Lent.make(activity, "Lantern PDF test page.pdf");
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            out.write(all.toString().getBytes(StandardCharsets.US_ASCII));
+        }
+        return Lent.address(activity, file);
+    }
+
     // The page
 
     Page forPage(MainActivity screen, WebView web) {
@@ -672,6 +749,12 @@ final class Files {
                     break;
                 case "open":
                     openLink(Uri.parse(about.getString("url")), () -> answer(ask, null), () -> fail(ask, "This phone has no app for that."));
+                    break;
+                case "opener":
+                    answer(ask, isOpener());
+                    break;
+                case "make opener":
+                    makeOpener(() -> answer(ask, null), () -> fail(ask, "This phone did not open the window for that."));
                     break;
                 default:
                     throw new IllegalArgumentException("Unknown: " + what);

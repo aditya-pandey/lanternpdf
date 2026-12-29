@@ -80,6 +80,7 @@ The app is the logo at work. `brand/DESIGN.md` has the whole system, `src/ui/tok
 - A drag can carry no file at all: words, links, and pictures from Photos, Mail or a web page. `dropped` in `main.rs` answers that. A drop that does nothing must always say why.
 - Tao also takes drops on the window itself and nobody hears of them, so `setup` switches that off. Otherwise a file dropped on the title bar vanishes.
 - macOS never offers an app from a temporary folder under "Open with".
+- No system lets an app make itself the one that opens PDFs without the person. `HostBridge.opener` hides the difference: macOS changes it and may ask, Windows only opens its Settings (the installer registers the app in `src-tauri/windows/hooks.nsh`), Android asks when a PDF is opened, so one is opened. The page looks again whenever its window is back.
 - Files opened from outside are shown (`take` in `App.svelte`): one PDF in the reader, anything else on the table. Dropped or picked files leave the view alone. The newest file wins, so everything in `desk` that waits for one compares `reads` afterwards.
 - PDFium alone cannot tell who signed a file: it misses signatures inside a form, counts empty boxes for one, and calls an empty list of fields a form. `factsOf` in `src/engine/layers.ts` reads the file itself.
 - Kept tables hold facts from the version that added the file. `restore` looks at each file again (`withFacts`), so a new fact also reaches old tables.

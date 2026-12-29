@@ -66,6 +66,13 @@ public final class MainActivity extends Activity {
         if (web == null) open();
     }
 
+    /** Back from a question of Android's. The page gets no word of that by itself. */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.evaluateJavascript("window.lanternPdf?.resumed()", null);
+    }
+
     @Override
     protected void onStop() {
         shown = false;

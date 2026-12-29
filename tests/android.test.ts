@@ -198,3 +198,15 @@ it('asks Android for no permission, and keeps what is on the table on this phone
   expect(manifest).toContain('android:allowBackup="false"');
   expect(manifest).toContain('MetricsOptOut" android:value="true"');
 });
+
+it('says who opens PDFs, and hears when the person is back from choosing', async () => {
+  const { asked } = phone((what) => (what === 'take' ? NOTHING : what === 'opener' ? false : null));
+  await start();
+  expect(await androidHost.opener!.isOurs()).toBe(false);
+  expect(await androidHost.opener!.make()).toBeNull();
+  expect(asked.map(([what]) => what)).toEqual(['take', 'opener', 'make opener']);
+  const back = vi.fn();
+  window.addEventListener('focus', back);
+  window.lanternPdf!.resumed();
+  expect(back).toHaveBeenCalledOnce();
+});

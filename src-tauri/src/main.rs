@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod link;
+mod opener;
 mod save;
 
 use std::{
@@ -209,6 +210,17 @@ async fn open_link(url: String) -> Result<(), String> {
     link::open(&url)
 }
 
+/// Whether PDFs on this computer open here.
+#[tauri::command]
+async fn is_opener() -> bool {
+    opener::is_ours()
+}
+
+#[tauri::command]
+async fn make_opener() -> Result<Option<&'static str>, String> {
+    opener::make_ours()
+}
+
 fn percent_decode(input: &str) -> String {
     let raw = input.as_bytes();
     let mut out = Vec::with_capacity(raw.len());
@@ -311,7 +323,9 @@ fn main() {
         pick_folder,
         save_in_folder,
         save_file,
-        open_link
+        open_link,
+        is_opener,
+        make_opener
     ]);
     #[cfg(feature = "selftest")]
     let builder = builder.invoke_handler(tauri::generate_handler![
@@ -322,6 +336,8 @@ fn main() {
         save_in_folder,
         save_file,
         open_link,
+        is_opener,
+        make_opener,
         selftest::selftest_inputs,
         selftest::selftest_probe_url,
         selftest::selftest_write,

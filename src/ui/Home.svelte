@@ -29,6 +29,32 @@
     desk.host.openLink(e.currentTarget.href).catch(() => (desk.problems = ['The link could not be opened.']));
   }
 
+  const opener = $derived(desk.host.opener);
+  /** Null until the device has answered, so that the button never comes and goes. */
+  let ours: boolean | null = $state(null);
+  /** The person is on the way to choosing. What is left for them to do stands here. */
+  let choosing = $state(false);
+  let next = $state('');
+  async function look() {
+    const now = await opener?.isOurs().catch(() => null);
+    if (now === undefined || now === null) return;
+    if (now && choosing) [choosing, next] = [false, 'PDFs open with Lantern PDF now.'];
+    ours = now;
+  }
+  async function become() {
+    [choosing, next] = [true, ''];
+    try {
+      next = (await opener!.make()) ?? '';
+    } catch (error) {
+      choosing = false;
+      next = error instanceof Error ? error.message : String(error);
+    }
+    await look();
+  }
+  /** The choice is made in another window, so it is looked at again when this one is back. */
+  const seen = () => void (document.visibilityState === 'visible' && look());
+  $effect(() => void look());
+
   /** Where one file did not fit, the last table that did is still on the device. */
   const UNDONE = {
     yes: 'kept on this device.',
@@ -60,6 +86,9 @@
   });
 </script>
 
+<svelte:window onfocus={seen} />
+<svelte:document onvisibilitychange={seen} />
+
 <main class={['home on-violet', { again }]} tabindex="-1" out:liftOff>
   {#if !again}<svg class="lantern" viewBox="35 12 186 230" aria-hidden="true">
     <path fill="#FFFFFF" d="M102 49 V38 A26 26 0 0 1 154 38 V49 H139 V38 A11 11 0 0 0 117 38 V49 Z" />
@@ -75,7 +104,8 @@
 
   <header>
     <h1><span class="spoken">Lantern PDF</span><Logo tile={again} /></h1>
-    {#if apps.length || DEV_SITE}<nav aria-label="More">
+    {#if apps.length || DEV_SITE || ours === false}<nav aria-label="More">
+      {#if ours === false}<button onclick={become}>Set as default<span class="wide">{' PDF app'}</span></button>{/if}
       {#if apps.length}<a href="#apps">Download</a>{/if}
       {#if DEV_SITE}<a href={DEV_SITE} target="_blank" rel="noopener" onclick={follow}>Developers</a>{/if}
     </nav>{/if}
@@ -101,6 +131,7 @@
         <span class="or finger">PDF, JPEG and PNG</span>
       {/if}
     </div>
+    <p class="next" role="status">{next}</p>
     {#if desk.canRedo && !desk.table.sources.length}
       <p class="undone">
         <span>The files you undid are still {UNDONE[desk.kept]}</span>
@@ -323,7 +354,7 @@
     gap: 8px;
     margin-right: calc(-1 * var(--pad));
   }
-  nav a {
+  nav > * {
     display: flex;
     align-items: center;
     min-height: 44px;
@@ -333,7 +364,7 @@
     font-weight: 600;
     text-decoration: none;
   }
-  nav a:hover {
+  nav > *:hover {
     background: var(--violet-deep);
   }
   /* One row beside the logo on phones too. The narrowest keep the second link in the footer only. */
@@ -342,12 +373,21 @@
       --pad: 7px;
       gap: 0;
     }
-    nav a {
+    nav > * {
       font-size: 16px;
     }
   }
   @media (max-width: 359px) {
     nav a + a {
+      display: none;
+    }
+  }
+  .wide {
+    white-space: pre;
+  }
+  @media (max-width: 580px) {
+    .wide,
+    nav button + a {
       display: none;
     }
   }
@@ -417,6 +457,14 @@
     .finger {
       display: inline;
     }
+  }
+  .next {
+    max-width: 32em;
+    margin-top: 14px;
+    font-size: 17px;
+  }
+  .next:empty {
+    margin: 0;
   }
   .undone {
     max-width: 32em;

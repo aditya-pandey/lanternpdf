@@ -1,5 +1,5 @@
 // Walks through the Android app on a virtual or a real phone, together with a second app that shares files both ways:
-//   npm run android -- --test && node scripts/walk-android.mjs [in] [out] [cloud] [guard] [scan] [life]
+//   npm run android -- --test && node scripts/walk-android.mjs [opener] [in] [out] [cloud] [guard] [scan] [life]
 // It needs a phone that `adb devices` shows. On a real one it only adds and removes the two test apps and files called "LPwalk ...".
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -59,6 +59,8 @@ const heard = () => shell('logcat -d -s OtherApp:I').split('\n').filter((l) => /
 // Preparing
 const other = 'fixtures/out/android-other';
 sign(pack({ out: other, manifest: 'fixtures/android-other/AndroidManifest.xml', java: 'fixtures/android-other/java' }), `${other}/other.apk`, ...testKey());
+// What a walk before this one chose for opening PDFs goes with it.
+if (shell('pm list packages other.app').trim()) adb('uninstall', 'other.app');
 adb('install', '-r', `${other}/other.apk`);
 adb('install', '-r', 'fixtures/out/android/lantern-pdf-test.apk');
 if (!existsSync('fixtures/out/plain.pdf')) execFileSync('node', ['fixtures/plain.mjs', 'fixtures/out/plain.pdf']);
@@ -74,6 +76,64 @@ give(`${out}/sample.heic`, 'sample.heic');
 shell('rm -rf /sdcard/Download/LPwalk* /sdcard/Documents/LPwalk*; mkdir -p "/sdcard/Documents/LPwalk folder"');
 
 const parts = {
+  async opener() {
+    /** What stands on the screen, whichever app drew it, and a tap on one of the words. */
+    const seen = () => shell('uiautomator dump /sdcard/LPwalk.xml >/dev/null; cat /sdcard/LPwalk.xml; rm /sdcard/LPwalk.xml');
+    const tap = (words) => until(words, () => {
+      const at = seen().match(new RegExp(`text="${words}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`, 'i'));
+      if (!at) return false;
+      const [, a, b, c, d] = at.map(Number);
+      shell(`input tap ${(a + c) / 2} ${(b + d) / 2}`);
+      return true;
+    }, 15);
+    const button = () => page.getByRole('button', { name: 'Set as default' });
+    /** Android forgets what was chosen for an app when the app goes. */
+    const forget = () => (adb('uninstall', app), adb('install', 'fixtures/out/android/lantern-pdf-test.apk'));
+    const second = (on) => shell(`am start -W -n other.app/.Hand --es viewer ${on ? 'on' : 'off'}`);
+    await fresh();
+    await check('where no other app opens PDFs there is nothing to choose', async () => {
+      await sleep(700);
+      must(!(await button().count()), 'the button is there');
+    });
+    second(true);
+    await fresh();
+    await check('Android asks once, and then every PDF opens here', async () => {
+      await button().click();
+      await tap('Continue');
+      await until('the question of Android', () => /Always/i.test(seen()), 15);
+      writeFileSync(`${out}/opener.png`, phone.picture());
+      if (!/text="Open with Lantern PDF Test"/i.test(seen())) await tap('Lantern PDF Test');
+      await tap('Always');
+      await page.getByText('PDFs open with Lantern PDF now.').waitFor();
+      must(!(await button().count()), 'the button is still there');
+      must(ours(), 'the app is not in front');
+    });
+    await check('a new start knows it too', async () => {
+      shell(`am force-stop ${app}`);
+      await sleep(900);
+      await open();
+      await sleep(700);
+      must(!(await button().count()), 'the button is back');
+    });
+    await check('after the choice is taken back, the button returns', async () => {
+      forget();
+      await open();
+      await button().waitFor();
+    });
+    await check('an app that was chosen before has to go first, and its settings open', async () => {
+      hand('LPwalk%20bill.pdf', { how: 'view-any' });
+      await tap('Other App');
+      await tap('Always');
+      await sleep(700);
+      phone.start();
+      await button().click();
+      await until('its name', () => /Other App opens your PDFs now/.test(seen()));
+      await tap('Open settings');
+      await until('its settings', () => /settings/.test(phone.front()) && /Open by default/i.test(seen()), 15);
+      writeFileSync(`${out}/opener-settings.png`, phone.picture());
+    });
+    second(false);
+  },
   async in() {
     await fresh();
     await check('a PDF from another app opens for reading, and back leads to that app', async () => {

@@ -33,6 +33,7 @@ export const tauriHost: HostBridge = {
   pick: async () => (await invoke<Entry[]>('pick_files', { photos: false })).map(toArrived),
   photograph: async () => (await invoke<Entry[]>('pick_files', { photos: true })).map(toArrived),
   openLink: (url) => invoke('open_link', { url }),
+  opener: { isOurs: () => invoke('is_opener'), make: () => invoke('make_opener') },
   async save(name, file) {
     const saved = await invoke<string | null>('save_file', new Uint8Array(await file.arrayBuffer()), {
       headers: { 'x-file-name': encodeURIComponent(name) },

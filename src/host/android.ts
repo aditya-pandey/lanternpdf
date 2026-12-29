@@ -20,7 +20,7 @@ interface Entry {
 declare global {
   interface Window {
     LanternPdf?: Shell;
-    lanternPdf?: { answer(nth: number, ok: boolean, value: unknown): void; arrived(): void; back(): boolean };
+    lanternPdf?: { answer(nth: number, ok: boolean, value: unknown): void; arrived(): void; back(): boolean; resumed(): void };
   }
 }
 
@@ -146,6 +146,7 @@ export const androidHost: HostBridge = {
       },
       arrived: () => void take(),
       back: () => back(),
+      resumed: () => void window.dispatchEvent(new Event('focus')),
     };
     if (globalThis.document) followColours();
     await take();
@@ -159,6 +160,7 @@ export const androidHost: HostBridge = {
   pick: async () => (await ask<Entry[]>('pick', { photos: false })).map(toArrived),
   photograph: async (from) => (await (from === 'any' && shell().camera() ? ask<Entry[]>('camera') : ask<Entry[]>('pick', { photos: true }))).map(toArrived),
   openLink: (url) => ask('open', { url }),
+  opener: { isOurs: () => ask('opener'), make: () => ask('make opener') },
   save: (name, file) => pass('save', [{ name, file }]),
   saveAll: (files) => pass('save', files),
   share: (files) => pass('share', files),

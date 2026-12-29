@@ -26,6 +26,7 @@ jobs:
       - name: Check how files are saved and links are opened
         run: |
           for part in save link; do rustc --edition 2024 --test "src-tauri/src/$part.rs" -o "$part-test.exe" && "./$part-test.exe"; done
+          if [ "$RUNNER_OS" = Windows ]; then rustc --edition 2024 --test src-tauri/src/opener.rs -o opener-test.exe && ./opener-test.exe; fi
 
       - name: Build for Mac
         if: runner.os == 'macOS'
@@ -43,6 +44,11 @@ jobs:
         run: |
           Start-Process release/Lantern-PDF-Windows.exe -ArgumentList '/S' -Wait
           $exe = Get-ChildItem "$env:LOCALAPPDATA/Lantern PDF" -Filter *.exe | Where-Object Name -NotLike 'uninstall*' | Select-Object -First 1
+          # Windows lists it for PDFs, and leaves the choice to the person.
+          $key = (Get-ItemProperty HKCU:/Software/RegisteredApplications).'Lantern PDF'
+          $kind = (Get-ItemProperty "HKCU:/$key/FileAssociations").'.pdf'
+          $command = (Get-Item "HKCU:/Software/Classes/$kind/shell/open/command").GetValue('')
+          if ($command -ne "`"$($exe.FullName)`" `"%1`"") { throw "PDFs would open with: $command" }
           $app = Start-Process $exe.FullName -PassThru
           Start-Sleep 20
           $app.Refresh()

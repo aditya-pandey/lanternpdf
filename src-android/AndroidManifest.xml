@@ -4,6 +4,14 @@
   <uses-feature android:name="android.hardware.camera.any" android:required="false" />
   <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+  <!-- Only to see which app opens PDFs now. Without this, Android hides the others. -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="content" android:mimeType="application/pdf" />
+    </intent>
+  </queries>
+
   <application
       android:label="${label}"
       android:icon="@mipmap/icon"

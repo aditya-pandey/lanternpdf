@@ -30,6 +30,14 @@ Finished apps lie under [Releases](https://github.com/aditya-pandey/lanternpdf/r
 - **Windows:** choose **More info**, then **Run anyway**. Windows 10 or 11. The app installs for you alone and needs no administrator
 - **[Android](#android-app):** allow the app you opened the file with to install others
 
+### Open every PDF with it
+
+Press **Set as default PDF app** at the top of the start screen. The button is there until PDFs open with Lantern PDF.
+
+- **Mac:** that is all. macOS may ask you to confirm
+- **Windows:** Settings opens. Choose **Set default** there
+- **Android:** choose **Lantern PDF**, then **Always**. If another app already opens your PDFs, its settings open first, so you can clear that choice
+
 ## Mac app
 
 Needs macOS 13.3 or later.

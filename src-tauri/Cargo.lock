@@ -1517,8 +1517,9 @@ dependencies = [
 
 [[package]]
 name = "lantern-pdf"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
+ "block2",
  "objc2",
  "serde",
  "tauri",
