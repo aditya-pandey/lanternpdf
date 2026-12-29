@@ -162,6 +162,8 @@ export async function readerTools({ context, page, problems }, { step }) {
   assert.deepEqual(await page.evaluate(() => [window.prints, document.querySelectorAll('.sheets').length, document.querySelectorAll('.sheets img').length]), [1, 1, 9]);
   await page.evaluate(() => dispatchEvent(new Event('afterprint')));
 
+  const ring = () => page.locator('.scroll').evaluate((s) => getComputedStyle(s).outlineStyle);
+  assert.equal(await ring(), 'none', 'no line around the pages');
   // The keyboard finds the page number also while it is out of the way.
   await page.mouse.move(700, 400);
   for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 120), await page.waitForTimeout(40);
@@ -170,7 +172,8 @@ export async function readerTools({ context, page, problems }, { step }) {
   for (let i = 0; i < 20 && !(await page.evaluate(() => !!document.activeElement.closest('.goes'))); i++) await page.keyboard.press('Tab');
   await page.waitForTimeout(300);
   assert.deepEqual(await bars(page), [true, true]);
-  await page.locator('.scroll').focus();
+  for (let i = 0; i < 20 && !(await page.evaluate(() => document.activeElement.matches('.scroll'))); i++) await page.keyboard.press('Shift+Tab');
+  assert.equal(await ring(), 'solid', 'but for those who come with Tab');
   await page.keyboard.press('Home');
   await page.waitForTimeout(300);
 

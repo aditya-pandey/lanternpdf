@@ -142,5 +142,17 @@ __attribute__((constructor)) static void begin(void) {
   }
   // The page draws and moves only while WebKit believes that somebody sees it.
   replace(NSWindow.class, @selector(occlusionState), ^NSWindowOcclusionState(id s) { return NSWindowOcclusionStateVisible; });
+  // Printing goes into a file, without its window.
+  Method m = class_getInstanceMethod(WKWebView.class, @selector(printOperationWithPrintInfo:));
+  NSPrintOperation *(*make)(id, SEL, NSPrintInfo *) = (void *)method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^NSPrintOperation *(WKWebView *v, NSPrintInfo *info) {
+    info = [info copy];
+    info.jobDisposition = NSPrintSaveJob;
+    info.dictionary[NSPrintJobSavingURL] = [NSURL fileURLWithPath:[folder stringByAppendingString:@"/../printed.pdf"].stringByStandardizingPath];
+    NSPrintOperation *op = make(v, @selector(printOperationWithPrintInfo:), info);
+    op.showsPrintPanel = NO;
+    op.showsProgressPanel = NO;
+    return op;
+  }));
   dispatch_async(dispatch_get_main_queue(), ^{ look(); });
 }

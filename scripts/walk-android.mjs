@@ -253,6 +253,77 @@ const parts = {
     });
   },
 
+  async reader() {
+    await fresh();
+    const long = 'LPwalk minutes of the yearly meeting of the harbour committee final.pdf';
+    hand(long.replaceAll(' ', '%20'));
+    await page.waitForSelector('.reader .leaf.drawn');
+    await page.waitForSelector('[data-leaf="0"] [data-at]');
+    await sleep(500);
+    /** A place in the page, on the glass of the phone. The page lies below the strip at the top. */
+    const glass = async (x, y) => {
+      const [dots, high] = await page.evaluate(() => [devicePixelRatio, innerHeight]);
+      const view = phone.screen().filter((n) => n.from === app).map((n) => n.box).find(([, a, , b]) => Math.abs(b - a - high * dots) < 4);
+      return [x * dots + (view?.[0] ?? 0), y * dots + (view?.[1] ?? 0)];
+    };
+    await check('a finger held on a word brings the menu, and a note can be written over the keyboard', async () => {
+      const box = await page.evaluate(() => {
+        const r = [...document.querySelectorAll('[data-leaf="0"] [data-at]')].at(-1).getBoundingClientRect();
+        return [r.x + Math.min(r.width / 2, 30), r.y + r.height / 2];
+      });
+      const [x, y] = await glass(...box);
+      shell(`input swipe ${Math.round(x)} ${Math.round(y)} ${Math.round(x)} ${Math.round(y)} 900`);
+      await page.locator('.chosen-menu').waitFor();
+      writeFileSync(`${out}/reader-chosen.png`, phone.picture());
+      await press('Add a note');
+      await page.locator('.chosen-menu textarea').click();
+      await sleep(1200);
+      shell('input text ferry');
+      await until('the note', async () => (await page.locator('.chosen-menu textarea').inputValue()) === 'ferry');
+      writeFileSync(`${out}/reader-note.png`, phone.picture());
+      const [bottom, high] = await page.evaluate(() => [document.querySelector('.chosen-menu').getBoundingClientRect().bottom, innerHeight]);
+      must(bottom <= high, `the note lies under the keyboard: ${bottom} of ${high}`);
+      for (let i = 0; i < 3 && (await page.locator('.chosen-menu').count()); i++) phone.back(), await sleep(400);
+      must(ours() && (await page.locator('.reader').count()) && (await page.locator('.marked i').count()), 'the mark or the reader went');
+    });
+    await check('back closes a menu and not the file', async () => {
+      await press('More');
+      phone.back();
+      await sleep(350);
+      must(!(await page.locator('.menu').count()) && (await page.locator('.reader').count()), 'the menu stayed, or the file went');
+    });
+    await check('the open file is shared with its marks', async () => {
+      shell('logcat -c');
+      await press('Share');
+      await sleep(1000);
+      if (!heard().length) await phone.tap('Other App');
+      const told = await until('the other app to tell', () => { const all = heard(); return all.length >= 3 && all; });
+      must(/application\/pdf LPwalk minutes.*\.pdf \d+$/.test(told[0]), `it got: ${told[0]}`);
+      await until('the app', ours);
+      return told[0].slice(-60);
+    });
+    await check('the open file is printed by Android itself', async () => {
+      await press('More');
+      await press('Print');
+      await until('the print window', () => /printspooler/.test(phone.front()), 15);
+      await sleep(2500);
+      writeFileSync(`${out}/reader-print.png`, phone.picture());
+      must(!/could not|couldn|sorry/i.test(phone.screen().map((n) => n.text).join(' ')), 'Android could not show the file');
+      phone.back();
+      await until('the app', ours);
+      same(await problems(), [], 'faults');
+    });
+    await check('the home screen fits, however long the name of a file is', async () => {
+      await press('Home');
+      await page.locator('.recent .name').first().waitFor();
+      await sleep(600);
+      writeFileSync(`${out}/reader-home.png`, phone.picture());
+      const [wide, room] = await page.evaluate(() => [document.querySelector('.home').scrollWidth, innerWidth]);
+      must(wide <= room, `${wide} of ${room}`);
+      return `${room} wide`;
+    });
+  },
+
   /** Only on a virtual phone, because afterwards the window for files is as new. */
   async cloud() {
     if (!phone.serial.startsWith('emulator-')) return;
@@ -460,7 +531,7 @@ const parts = {
       await until('its page', async () => (await order()) === 'A1');
     });
     await check('closing the camera without a photo leaves no trace, not even after a double tap', async () => {
-      await page.getByRole('button', { name: 'Scan', exact: true }).first().evaluate((button) => { button.click(); button.click(); });
+      await page.getByRole('button', { name: /^Scan( paper)?$/ }).first().evaluate((button) => { button.click(); button.click(); });
       await until('the camera', () => !ours());
       await sleep(700);
       phone.back();
@@ -472,7 +543,7 @@ const parts = {
       same(shell(`run-as ${app} find cache/lent -type f -size +0 -name 'photo.jpg' | wc -l`).trim(), '0', 'photos in the cache');
     });
     await check('the app is closed while the camera is open, and the photo still arrives', async () => {
-      await press('Scan');
+      await press(/^Scan( paper)?$/);
       await until('the camera', () => !ours());
       await phone.kill();
       await photograph();
@@ -486,7 +557,7 @@ const parts = {
       return order();
     });
     await check('a photo that is not accepted yet comes back after the app was closed', async () => {
-      await press('Scan');
+      await press(/^Scan( paper)?$/);
       await photograph();
       await page.getByRole('button', { name: 'Straighten' }).waitFor();
       shell('input keyevent KEYCODE_HOME');
@@ -503,7 +574,7 @@ const parts = {
       await until('no photo in the cache', () => shell(`run-as ${app} find cache/lent -type f -size +0 -name 'photo.jpg' | wc -l`).trim() === '0');
     });
     await check('a PDF opened after that is shown, and the photo waits behind it', async () => {
-      await press('Scan');
+      await press(/^Scan( paper)?$/);
       await photograph();
       await page.getByRole('button', { name: 'Straighten' }).waitFor();
       shell('input keyevent KEYCODE_HOME');
@@ -527,7 +598,7 @@ const parts = {
     await check('photos from the gallery can be scanned', async () => {
       adb('push', `${out}/sample.jpg`, '/sdcard/Pictures/LPwalk paper.jpg');
       shell("content call --uri content://media/ --method scan_file --arg '/sdcard/Pictures/LPwalk paper.jpg'");
-      await press('Scan');
+      await press(/^Scan( paper)?$/);
       await until('the camera', () => !ours());
       await sleep(700);
       phone.back();

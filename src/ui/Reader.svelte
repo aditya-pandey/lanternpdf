@@ -65,6 +65,9 @@
   let resting = $state(true);
   /** Every file has a reader of its own. What still waits for something when that file was left must not go on with the next one. */
   const own = untrack(() => book);
+  /** The pages take the keyboard by themselves when a file opens. A line around them is only for those who came there with Tab. */
+  let ringed = $state(false);
+  let tabbing = false;
   const left = () => desk.book !== own;
   /** The page somebody asked for. It counts as the one being read as long as it can be seen, even when the end of the file stops the scroll before it. */
   let aimed: number | null = null;
@@ -844,7 +847,7 @@
   }
 </script>
 
-<svelte:window onmousemove={pull} onmouseup={release} onpagehide={() => desk.keepPlace()} onpointerdown={(e) => open && !(e.target as Element).closest('.menu, .opens') && (open = null)} onafterprint={() => !desk.host.printPages && !WEBKIT && clearSheets()} />
+<svelte:window onkeydown={(e) => (tabbing = e.key === 'Tab')} onmousemove={pull} onmouseup={release} onpagehide={() => desk.keepPlace()} onpointerdown={(e) => open && !(e.target as Element).closest('.menu, .opens') && (open = null)} onafterprint={() => !desk.host.printPages && !WEBKIT && clearSheets()} />
 <svelte:document onselectionchange={fingered} oncopy={copy} onvisibilitychange={() => document.hidden && desk.keepPlace()} onfullscreenchange={() => (filled = !!document.fullscreenElement)} />
 
 {#snippet number()}
@@ -907,7 +910,7 @@
     <div class="view">
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events (it scrolls, so the keyboard has to reach it) -->
       <div
-        class={['scroll', { mouse: !finger, over: plan.width > room + 1 }]}
+        class={['scroll', { mouse: !finger, over: plan.width > room + 1, ringed }]}
         role="group"
         aria-label="Pages"
         tabindex="0"
@@ -917,6 +920,7 @@
         onscroll={scrolled}
         onpointerdown={(e) => ((finger = e.pointerType !== 'mouse'), (heldBefore = !!held), (menuBefore = open !== null))}
         onclick={tapped}
+        onfocus={() => (ringed = tabbing)}
         onmousedown={press}
         {@attach gestures}
       >
@@ -1144,6 +1148,10 @@
     scrollbar-width: auto;
   }
   .scroll:focus-visible {
+    outline: none;
+  }
+  .scroll.ringed:focus-visible {
+    outline: 3px solid var(--act);
     outline-offset: -3px;
   }
   .long {

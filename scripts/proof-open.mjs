@@ -134,6 +134,26 @@ try {
     assert.deepEqual(await sources(), before);
   });
 
+  await step('the reader offers to share, and prints one whole page on each sheet', async () => {
+    open([file('Harbour guide.pdf')]);
+    await reads('Harbour guide.pdf');
+    assert.equal(await js(`return !!document.querySelector('.reader button[aria-label="Share"]')`), true, 'Share');
+    await press('More');
+    await press('Print');
+    const paper = `${out}/printed.pdf`;
+    for (let i = 0; i < 200 && !existsSync(paper); i++) await wait(100);
+    await wait(500);
+    writeFileSync(`${out}/paper.swift`, `import PDFKit
+      let d = PDFDocument(url: URL(fileURLWithPath: CommandLine.arguments[1]))!
+      print(d.pageCount)
+      let p = d.page(at: 1)!, size = p.bounds(for: .mediaBox).size
+      try! NSBitmapImageRep(data: p.thumbnail(of: size, for: .mediaBox).tiffRepresentation!)!.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[2]))`);
+    assert.equal(sh('swift', `${out}/paper.swift`, paper, `${out}/../mac-printed.png`).trim(), '9', 'sheets');
+    assert.deepEqual(await js(`return [...document.querySelectorAll('.reader .tip')].map((e) => e.textContent)`), []);
+    await close();
+    return 'a sheet: fixtures/out/mac-printed.png';
+  });
+
   await step('a photo opened while the app runs is shown on the table', async () => {
     await more(1, () => open([file('Site photo.jpg')]));
     await until('the new page in view', () => inSight('D1'), Boolean);
