@@ -174,37 +174,35 @@ export async function developers({ context, page, problems }, { step }) {
   await site.waitForURL(/\/developers\/$/);
   await site.getByRole('heading', { level: 1 }).waitFor();
   assert.match(await site.title(), /Lantern PDF SDK/);
-  // Every page, from link to link, as a person could go.
-  const start = site.url();
-  const { pages, gone, files } = await site.evaluate(async (start) => {
-    const [todo, seen, files, gone] = [[start], new Set([start]), new Set(), []];
-    for (let at; (at = todo.shift()); ) {
-      const answer = await fetch(at);
-      const text = await answer.text();
-      if (!answer.ok || !/Lantern PDF SDK/.test(text)) { gone.push(at); continue; }
-      for (const one of new DOMParser().parseFromString(text, 'text/html').querySelectorAll('[href], [src]')) {
-        const to = new URL(one.getAttribute('href') ?? one.getAttribute('src'), at);
-        to.hash = '';
-        if (to.origin !== location.origin) continue;
-        if (!to.href.startsWith(start)) { gone.push(`${at} leads out to ${to}`); continue; }
-        if (!/(\.html|\/)$/.test(to.pathname)) files.add(to.href);
-        else if (!seen.has(to.href)) seen.add(to.href), todo.push(to.href);
-      }
+  // One page: every file is there, every other link stays on it, leads to the app or writes a mail.
+  const found = await site.evaluate(async () => {
+    const [mail, gone] = [new Set(), []];
+    for (const one of document.querySelectorAll('[href], [src]')) {
+      const to = new URL(one.getAttribute('href') ?? one.getAttribute('src'), location.href);
+      if (to.protocol === 'mailto:') { mail.add(to.pathname); continue; }
+      if (one.matches('[rel="canonical"]')) continue;
+      if (to.origin !== location.origin) { gone.push(to.href); continue; }
+      if (to.pathname === location.pathname) { if (to.hash && !document.getElementById(to.hash.slice(1))) gone.push(to.href); continue; }
+      if (one.matches('a') && to.pathname === '/') continue;
+      // A server that knows no such file may answer with the app.
+      const answer = await fetch(to);
+      if (!to.pathname.startsWith('/developers/') || !answer.ok || /text\/html/.test(answer.headers.get('content-type') ?? '')) gone.push(to.href);
     }
-    // A server that knows no such file may answer with the app.
-    for (const file of files) { const answer = await fetch(file); if (!answer.ok || /text\/html/.test(answer.headers.get('content-type') ?? '')) gone.push(file); }
-    return { pages: seen.size, gone, files: files.size };
-  }, start);
-  assert.deepEqual(gone, [], 'links that lead nowhere');
-  assert.ok(pages > 30, `${pages} pages`);
-  await site.getByRole('button', { name: 'Search' }).click();
-  await site.keyboard.type('watermark');
-  await site.locator('dialog a').first().click();
-  await site.waitForURL(/\/developers\/docs\//);
-  await site.setViewportSize({ width: 360, height: 740 });
-  assert.ok((await site.evaluate(() => document.documentElement.scrollWidth)) <= 360, 'nothing is wider than a phone');
+    return { mail: [...mail], gone, picture: document.querySelector('.sheet img').naturalWidth };
+  });
+  assert.deepEqual(found.gone, [], 'links that lead nowhere');
+  assert.equal(found.mail.length, 1, 'one address to write to');
+  assert.ok(found.picture > 0, 'the picture is there');
+  await site.getByText('Python', { exact: true }).first().click();
+  assert.ok(await site.locator('.panel', { hasText: 'from lanternpdf import Lantern' }).isVisible(), 'the example changes its language');
+  for (const width of [320, 390, 1280]) {
+    await site.setViewportSize({ width, height: 740 });
+    assert.ok((await site.evaluate(() => document.documentElement.scrollWidth)) <= width, `nothing is wider than ${width}`);
+  }
   assert.deepEqual(wrong, []);
-  step(`the site for programmers opens from the menu: ${pages} pages and ${files} files, all there, and the search finds its way`);
+  await site.getByRole('link', { name: 'Lantern PDF, the app' }).click();
+  await atHome(site);
+  step('the page for programmers opens from the menu, writes to one address, fits a phone and leads back to the app');
   assert.deepEqual(problems, []);
   await context.close();
 }
