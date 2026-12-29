@@ -16,6 +16,8 @@ Two modes for the same file. **Read** is one smooth scroll through the pages. **
 - The name of the file opens the last files, to go from one to the next. Each opens where it was left.
 - A handle at the edge runs through the file and shows a small picture of the page it is at (`Slider.svelte`). It stands in for the browser's own scroll bar.
 - Chosen words get a small menu beside them (`Chosen.svelte`): Copy, Highlight, Note, Find, Share.
+- Edit text: a press on a line puts the cursor in it, and the page is made anew with each letter (`pen.svelte.ts`, `Layer.svelte`). Letters come from the file, from the fonts of the computer, or from one of the free fonts in `fonts` (`lender.ts` picks it), and then a note says so.
+- Remove watermark, in More: what was found is lit on the pages and listed (`Spots.svelte`, `Found.svelte`), and a press on a page picks what is not in the list. Nothing goes by itself, because a letterhead repeats as well.
 - Highlights in four colours, with notes (`src/core/marker.ts`). They are kept on this device by the number of the file, and never with its name. The file itself is not changed: Download, Share, Print and Arrange take a copy with the marks written in as real PDF highlights. In such a copy a signature no longer counts, and the app says so.
 - Share uses the device's own share sheet (`src/host/send.ts`). Where there is none, Download stands in its place.
 - Print draws every page as a picture (`src/ui/print.ts`), so paper shows marks, turns and black boxes. Android is given the PDF itself (`Printing.java`), so locked files and the table cannot be printed there.
@@ -39,6 +41,9 @@ PDFium draws and reads the text already (11 ms for a typical sharp page). PDF.js
 | `src/engine/find.ts` | folding and finding, pure |
 | `src/engine/night.ts` | turns the picture of a page dark, photos excepted, pure |
 | `src/core/places.ts` | where reading stopped, on this device |
+| `src/core/edits.ts` | the changes of a file, with undo, on this device |
+| `src/engine/draft.ts` | makes the changed pages and the finished file, and compares them with the original |
+| `src/ui/pen.svelte.ts` | what happens while words are changed. It and its screens load when somebody starts |
 | `src/ui/reading.ts` | the arithmetic of the scroll, selection and chapters, pure |
 | `src/ui/book.svelte.ts` | what is being read, search, words of pages |
 | `src/ui/Reader.svelte`, `Leaf.svelte`, `Contents.svelte`, `Find.svelte`, `Password.svelte`, `Files.svelte`, `Slider.svelte`, `Chosen.svelte` | the screen |

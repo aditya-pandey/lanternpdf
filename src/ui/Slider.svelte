@@ -31,6 +31,7 @@
     const { source, index, upright, marks } = leaf!;
     const width = Math.max(1, Math.round(sheet.width * devicePixelRatio));
     // Before the pages under it, because this is what somebody looks at.
+    void book.drawn;
     return thumbs.want(source, index, width, Math.max(1, Math.round((width * upright.height) / upright.width)), (picture) => paint(canvas, picture, marks), { dark, rank: () => -1 });
   }
 </script>

@@ -76,6 +76,8 @@ final class Site {
             case "css": return "text/css";
             case "wasm": return "application/wasm";
             case "woff2": return "font/woff2";
+            case "ttf": return "font/ttf";
+            case "txt": return "text/plain";
             case "png": return "image/png";
             case "ico": return "image/x-icon";
             case "svg": return "image/svg+xml";

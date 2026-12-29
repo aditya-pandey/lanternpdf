@@ -7,7 +7,10 @@ import type { Layer } from '../engine/lines.ts';
 import type { PagesWorker } from '../engine/pages.worker.ts';
 import type { Chapter, Link, Spot } from '../engine/pdfium.ts';
 import type { Remote } from '../engine/rpc.ts';
+import type { HostBridge } from '../host/bridge.ts';
+import type { Pen } from './pen.svelte.ts';
 import { chaptersOf, type Entry, type InFlow } from './reading.ts';
+import type { Thumbs } from './thumbs.ts';
 
 /** A file that is only read. It is not in the recipe. */
 export interface ReadFile {
@@ -65,6 +68,15 @@ export class Book {
   /** What somebody marked in this file, in the order of its pages. The table has none of its own. */
   marked = $state.raw<Marked[]>([]);
 
+  /** What changes the text of this file. It is there once somebody wanted that, now or on an earlier day. */
+  pen = $state.raw<Pen | null>(null);
+  private pens: Promise<Pen> | null = null;
+  /** How often the picture of a page and its words were made anew. */
+  drawn = $state.raw<ReadonlyMap<number, number>>(new Map());
+  worded = $state.raw<ReadonlyMap<number, number>>(new Map());
+  /** How large each page is drawn now. */
+  readonly views = new Map<number, { width: number; height: number; dark: boolean }>();
+
   query = $state('');
   hits = $state.raw<Hit[]>([]);
   nth = $state(-1);
@@ -83,7 +95,7 @@ export class Book {
   private gone = false;
   private unsaved = false;
   private unwatch = () => {};
-  private copy: { marked: Marked[]; made: Promise<{ pdf: Blob; signed: boolean }> } | null = null;
+  private copy: { marked: Marked[]; steps: unknown; made: Promise<{ pdf: Blob; signed: boolean }> } | null = null;
 
   constructor(
     private readonly remote: Remote<PagesWorker>,
@@ -111,15 +123,39 @@ export class Book {
     this.unsaved = !keepMarks(print, this.marked);
     return !this.unsaved;
   }
-  /** The file as it goes out: as it came, or a copy with the marks in it. */
+  /** Gets everything ready that changes text. It comes only when it is wanted. */
+  write(host: HostBridge, thumbs: Thumbs): Promise<Pen> {
+    return (this.pens ??= import('./pen.svelte.ts')
+      .then(({ Pen }) => Pen.start(this, this.remote, host, thumbs))
+      .then((pen) => (this.pen = pen))
+      .catch((error: unknown) => {
+        this.pens = null;
+        throw error;
+      }));
+  }
+  /** A page looks different now. Its words are read again when `words` says so, which can wait while somebody types. */
+  changed(on: number | number[], words: boolean): void {
+    const pages = [on].flat();
+    const more = (all: ReadonlyMap<number, number>) => new Map([...all, ...pages.map((n) => [n, (all.get(n) ?? 0) + 1] as const)]);
+    this.drawn = more(this.drawn);
+    if (!words) return;
+    for (const n of pages) [this.words, this.known, this.texts].forEach((all) => all.delete(n));
+    this.worded = more(this.worded);
+    if (this.query.trim()) void this.look(this.query, this.hits[this.nth]?.leaf ?? this.page, () => {});
+  }
+  /** The file as it goes out: as it came, or a copy with the changes and the marks in it. */
   async out(): Promise<{ pdf: Blob; signed: boolean }> {
     const { id, pdf } = this.file!;
+    // Changes from an earlier day may still be on their way.
+    const pen = await this.pens;
+    await pen?.rest();
     const { marked } = this;
-    if (!marked.length) return { pdf, signed: false };
+    const steps = pen?.edits.done ?? [];
+    if (!marked.length && !steps.length) return { pdf, signed: false };
     // Kept until the marks change. A browser shares only right after a press, so a copy that took too long is there for the next one.
-    if (this.copy?.marked !== marked) {
-      const made = this.remote.marked(id, marked);
-      this.copy = { marked, made };
+    if (this.copy?.marked !== marked || this.copy.steps !== steps) {
+      const made = steps.length ? this.remote.edited(id, steps.flatMap((s) => s.change ?? []), marked) : this.remote.marked(id, marked);
+      this.copy = { marked, steps, made };
       made.catch(() => this.copy?.made === made && (this.copy = null));
     }
     return this.copy!.made;
@@ -284,6 +320,7 @@ export class Book {
   /** Answers still on their way are no longer wanted. */
   close(): void {
     this.gone = true;
+    this.pen?.shut();
     this.unwatch();
     this.forgetSearch();
   }

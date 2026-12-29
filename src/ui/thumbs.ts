@@ -43,13 +43,25 @@ export class Thumbs {
   private wishes = new Map<string, Wish>();
   private bytes = 0;
   private drawing = 0;
+  /** How often a page was changed. Older pictures of it no longer count. */
+  private readonly turns = new Map<string, number>();
   private readonly most = matchMedia('(pointer: coarse)').matches ? 64 * MB : 256 * MB;
 
   constructor(private readonly remote: Remote<PagesWorker>) {}
 
+  private keyOf = (source: string, index: number, width: number, dark: boolean) => `${source}/${index}/${this.turns.get(`${source}/${index}`) ?? 0}/${width}${dark ? '/dark' : ''}`;
+
+  /** The words of a page changed. Every picture of it is old, but one may be there already. */
+  renew(source: string, index: number, picture?: ImageBitmap, dark = false): void {
+    const page = `${source}/${index}`;
+    this.forget(page);
+    this.turns.set(page, (this.turns.get(page) ?? 0) + 1);
+    if (picture) this.keep(this.keyOf(source, index, picture.width, dark), picture);
+  }
+
   /** Calls back at once if the picture is kept, otherwise when it is drawn. Returns a way to stop wanting it. */
   want(source: string, index: number, width: number, height: number, ready: (picture: ImageBitmap) => void, { dark = false, rank = () => 0 }: How = {}): () => void {
-    const key = `${source}/${index}/${width}${dark ? '/dark' : ''}`;
+    const key = this.keyOf(source, index, width, dark);
     const kept = this.kept.get(key);
     if (kept) {
       this.kept.delete(key);
@@ -82,6 +94,7 @@ export class Thumbs {
     this.drawing++;
     try {
       const picture = await this.remote.render(wish.source, wish.index, wish.width, wish.height, wish.dark);
+      if (wish.key !== this.keyOf(wish.source, wish.index, wish.width, wish.dark)) return picture.close();
       this.keep(wish.key, picture);
       for (const [, w] of same) if (!w.gone) w.ready(picture);
     } catch {
@@ -104,7 +117,7 @@ export class Thumbs {
     }
   }
 
-  /** A file that was put away takes its pictures with it. */
+  /** A file that was put away takes its pictures with it. So does one page of it. */
   forget(source: string): void {
     for (const [key, p] of this.kept) {
       if (!key.startsWith(`${source}/`)) continue;
@@ -112,7 +125,7 @@ export class Thumbs {
       this.kept.delete(key);
       p.close();
     }
-    for (const [id, wish] of this.wishes) if (wish.source === source) this.wishes.delete(id);
+    for (const [id, wish] of this.wishes) if (wish.key.startsWith(`${source}/`)) this.wishes.delete(id);
   }
 
   clear(): void {

@@ -6,11 +6,20 @@ import { gzipSync } from 'node:zlib';
 let failed = false;
 const report = (ok, text) => { console.log(ok ? 'ok  ' : 'FAIL', text); failed ||= !ok; };
 
-// Web: everything a first visit needs to show the table. PDFium and the export code arrive later.
-const later = /pdfium|worker|browser-|^sw\.js|_headers|icon-/;
-const first = ['index.html', ...readdirSync('dist/assets').map((f) => `assets/${f}`)].filter((f) => !later.test(f.replace('assets/', '')));
+// Web: everything a first visit needs to show the table. PDFium, the scanner, the export code and what changes text arrive later.
+const later = /pdfium|worker|browser-|^sw\.js|_headers|icon-|\.ttf$|^assets\/(Scan|Password|pen|free|engine|draft|shared)[-.]/;
+const first = ['index.html', ...readdirSync('dist/assets').map((f) => `assets/${f}`)].filter((f) => !later.test(f));
 const web = first.reduce((sum, f) => sum + (f.endsWith('.woff2') ? statSync(`dist/${f}`).size : gzipSync(readFileSync(`dist/${f}`)).length), 0);
 report(web < 150_000, `first web load ${(web / 1000).toFixed(0)} KB of 150`);
+// Safari starts a worker a second time when another part takes code from its file, and the second one knows nothing of the first.
+const scripts = readdirSync('dist/assets').filter((f) => f.endsWith('.js')).map((f) => [f, readFileSync(`dist/assets/${f}`, 'utf8')]);
+const back = scripts.filter(([, text]) => /from ?["'`]\.\/[\w.]*worker-/.test(text)).map(([f]) => f);
+report(!back.length, back.length ? `these take code from the file of a worker: ${back.join(', ')}` : 'no part takes code from the file of a worker');
+// The free fonts load one by one, when a letter is needed. Kept beforehand they would be 6 MB for everybody.
+const fonts = readdirSync('dist/assets').filter((f) => f.endsWith('.ttf'));
+const heavy = Math.max(0, ...fonts.map((f) => gzipSync(readFileSync(`dist/assets/${f}`)).length));
+const kept = existsSync('dist/sw.js') && /\.ttf"/.test(readFileSync('dist/sw.js', 'utf8'));
+report(fonts.length === 24 && heavy < 400_000 && !kept && existsSync('dist/fonts.txt'), kept ? 'the service worker loads the free fonts beforehand' : `${fonts.length} free fonts of 24, the largest ${(heavy / 1000).toFixed(0)} KB of 400, with their licence`);
 const html = readFileSync('dist/index.html', 'utf8');
 // What others read about the page has to name its full address. The browser never loads it.
 const loaded = html.replace(/<meta (?:name|property)="[^>]*>|<link rel="canonical"[^>]*>/g, '');

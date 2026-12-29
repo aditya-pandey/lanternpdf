@@ -7,6 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { inflateSync } from 'node:zlib';
 import { unzipSync } from 'fflate';
 import { chromium } from 'playwright-core';
+import { edits, editsFonts, editsFree, editsOut, editsTouch, water, waterTouch } from './walk-edit.mjs';
 import { again, againTouch, developers, outside } from './walk-home.mjs';
 import { readerTools, readerToolsTouch } from './walk-reader.mjs';
 import { locked, reads, readsBusy, readsRough, readsTouch } from './walk-reads.mjs';
@@ -20,7 +21,7 @@ mkdirSync(out, { recursive: true });
 
 const server = spawn('npx', ['vite', 'preview', '--port', port, '--strictPort'], { stdio: 'pipe', detached: true });
 const stop = () => { try { process.kill(-server.pid); } catch {} };
-setTimeout(() => (console.log('FAIL took longer than 150 seconds'), stop(), process.exit(1)), 150_000).unref();
+setTimeout(() => (console.log([...done, 'FAIL took longer than 300 seconds'].join('\n')), stop(), process.exit(1)), 300_000).unref();
 let grumbles = '';
 server.stderr.on('data', (d) => (grumbles += d));
 const early = () => (console.log(`FAIL no server on port ${port}. ${grumbles}`), process.exit(1));
@@ -1737,14 +1738,14 @@ const letGo = (page) => page.evaluate(() => document.querySelector('.home').getA
 async function home({ context, page, problems }) {
   page.setDefaultTimeout(6000);
   const can = page.getByRole('list', { name: 'What it does' });
-  assert.equal(await can.getByRole('listitem').count(), 9);
+  assert.equal(await can.getByRole('listitem').count(), 12);
   const look = await page.getByRole('heading', { name: 'What it does' }).boundingBox();
   assert.ok(look.y > 600 && look.y + look.height <= 900, 'the headline has the first screen, and what follows looks in');
   // The toolkit for programmers is named in the menu, in a part of its own at the end and in the footer. Without an address it is not named at all.
   const dev = await page.locator('.home a', { hasText: /develop/i }).evaluateAll((all) => all.map((a) => [a.href, a.closest('header, footer, .build')?.localName]));
   if (dev.length) assert.deepEqual(dev, [[dev[0][0], 'header'], [dev[0][0], 'section'], [dev[0][0], 'footer']]);
   assert.doesNotMatch(await page.locator('.home .words, .home .can').allTextContents().then((all) => all.join(' ')), /develop|toolkit/i);
-  step('home: one headline, nine abilities, and developers in the menu, a part of their own and the footer');
+  step('home: one headline, twelve abilities, and developers in the menu, a part of their own and the footer');
 
   // A file that cannot be opened is answered in place, and the headline stays readable.
   const [wrong] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Choose files' }).click()]);
@@ -2121,11 +2122,13 @@ try {
   const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 };
   const wide = { viewport: { width: 1280, height: 900 } };
   const only = process.argv.slice(2);
-  const walks = [[home, wide], [homeTouch, phone], [again, wide], [againTouch, phone], [arrive, wide], [heed, wide], [heedTouch, phone], [desk, { viewport: { width: 1280, height: 1000 } }], [touch, phone], [rough, wide], [kept, wide], [careful, wide], [far, phone], [calm, wide], [heard, wide], [steady, wide], [plain, phone], [loupe, wide], [loupeTouch, phone], [boxes, wide], [boxesTouch, phone], [photo, wide], [sizes, wide], [sizesTouch, phone], [halves, wide], [sure, wide], [reads, wide], [readsRough, wide], [readsBusy, wide], [readsTouch, phone], [locked, wide], [readerTools, wide], [readerToolsTouch, phone], [scan, wide], [scanRough, wide], [scanTouch, phone], [big, wide]];
+  const walks = [[home, wide], [homeTouch, phone], [again, wide], [againTouch, phone], [arrive, wide], [heed, wide], [heedTouch, phone], [desk, { viewport: { width: 1280, height: 1000 } }], [touch, phone], [rough, wide], [kept, wide], [careful, wide], [far, phone], [calm, wide], [heard, wide], [steady, wide], [plain, phone], [loupe, wide], [loupeTouch, phone], [boxes, wide], [boxesTouch, phone], [photo, wide], [sizes, wide], [sizesTouch, phone], [halves, wide], [sure, wide], [reads, wide], [readsRough, wide], [readsBusy, wide], [readsTouch, phone], [locked, wide], [readerTools, wide], [readerToolsTouch, phone], [edits, wide], [editsFonts, wide], [editsOut, wide], [editsTouch, phone], [water, wide], [waterTouch, phone], [scan, wide], [scanRough, wide], [scanTouch, phone], [big, wide]];
   const tools = { out, choose, step, said, active, settled, order, cell, exported, alert };
   // These need the web, so they go before the server does.
   if (!only.length || only.includes('outside'))
     await outside(browsers[0], `http://localhost:${port}/`, tools).catch((e) => { failed = true; done.push(`FAIL outside: ${e.stack.split('\n').slice(0, 12).join('\n     ')}`); });
+  if (!only.length || only.includes('editsFree'))
+    await editsFree(await open(wide), tools).catch((e) => { failed = true; done.push(`FAIL editsFree: ${e.stack.split('\n').slice(0, 12).join('\n     ')}`); });
   if (existsSync('dist/developers') && (!only.length || only.includes('developers')))
     await developers(await open(wide), tools).catch((e) => { failed = true; done.push(`FAIL developers: ${e.stack.split('\n').slice(0, 12).join('\n     ')}`); });
   const chosen = await Promise.all(walks.filter(([walk]) => !only.length || only.includes(walk.name)).map(async ([walk, options]) => ({ walk, tab: await open(options) })));
@@ -2135,12 +2138,16 @@ try {
     await tab.page.reload();
   }
   let made;
-  const go = (some) => Promise.all(some.map(async ({ walk, tab }) => {
+  const one = async ({ walk, tab }) => {
+    // A headless browser closes a picker at once while nobody listens, and a listener that comes with the press can be late.
+    tab.page.on('filechooser', () => {});
     try {
       const files = await walk(tab, tools);
       if (walk === desk) made = files;
     } catch (e) { failed = true; done.push(`FAIL ${walk.name}: ${e.stack.split('\n').slice(0, 12).join('\n     ')}`); if (process.env.WALK_SHOT) await tab.page.screenshot({ path: `${out}/${walk.name}.png` }); }
-  }));
+  };
+  // Some at a time. With all at once the computer is so busy that they wait too long.
+  const go = async (some) => { const waiting = [...some]; await Promise.all(Array.from({ length: 5 }, async () => { for (let next = waiting.shift(); next; next = waiting.shift()) await one(next); })); };
   await go(chosen.filter(({ walk }) => walk !== big));
   // Alone, because it measures time.
   await go(chosen.filter(({ walk }) => walk === big));

@@ -11,7 +11,7 @@ The Mac app and the Android app must work with no network at all. The web app ma
 3. **A redacted page's original never enters the output.** Render it, paint the boxes, place only that image on a blank page.
 4. **If the export check fails, nothing is saved.** Never add a way to skip it.
 5. **No network calls.** No CDN, telemetry, remote fonts or update checks. A web or mail link in a PDF is handed to the browser when the person presses it, and only http, https and mailto.
-6. **Licences:** MIT, Apache-2.0 and equally permissive ones (BSD, ISC, Zlib, Unicode-3.0, CC0); OFL for fonts only. MPL is not agreed: Tauri's `option-ext` is replaced by our own MIT stand-in in `src-tauri/patches`. Never add MuPDF, Ghostscript, iText (AGPL or paid), `tauri-plugin-sharetarget` (GPL) or EmbedPDF's `cloudpdf/server`.
+6. **Licences:** MIT, Apache-2.0 and equally permissive ones (BSD, ISC, Zlib, Unicode-3.0, CC0); OFL for fonts only. MPL is not agreed: Tauri's `option-ext` is replaced by our own MIT stand-in in `src-tauri/patches`. Never add MuPDF, Ghostscript, iText (AGPL or paid), `tauri-plugin-sharetarget` (GPL) or EmbedPDF's `cloudpdf/server`. The one part that is not free software is `text`, our own engine from Lantern PDF SDK (`text/LICENSE.txt`).
 7. **Never use pdf-lib or PDFium's `EPDF_SetEncryption` to encrypt.** pdf-lib's open issue #189 leaves some strings in plain text; PDFium's key reportedly comes from a 32-bit clock value. See "Prove first" in `ROADMAP.md`.
 8. **Everything is free.** Every feature that PDF tools usually charge for belongs here, with no accounts, trials, limits or marks on the output. A feature is done only when it works in the web app as well as the Mac app. If it cannot be done honestly offline, say so in the app instead of faking it. The list and its order are in `ROADMAP.md`.
 
@@ -24,10 +24,12 @@ The Mac app and the Android app must work with no network at all. The web app ma
 | `src/export` | compile, target size, verify | `core`, `engine` |
 | `src/host` | `HostBridge`: open, save, files arriving | `core` types |
 | `src/ui` | Svelte components, tokens | all of the above |
+| `text` | the engine that reads lines, changes words and takes watermarks off, built in the project of the SDK. Never change it here | |
 | `src-tauri` | thin Rust shell for the Mac | |
 | `src-android` | thin Java shell for Android, without Gradle or libraries. See `docs/android.md` | |
 
 - `src/engine/pdfium.ts` is the only file that calls raw PDFium functions.
+- Changes to the text of a file that is read are a list of steps (`src/core/edits.ts`), kept on the device. `src/engine/draft.ts` makes pages from them and compares each with the original before anything is saved. `src/ui/pen.svelte.ts` and all it needs load when somebody starts to edit.
 - Every native call goes through `HostBridge`, so the shell can be swapped.
 - Start workers from the main thread only. Nested workers hang in packaged Windows builds.
 - WASM is single-threaded. Android WebView has no shared memory by default.
@@ -47,7 +49,7 @@ The app is the logo at work. `brand/DESIGN.md` has the whole system, `src/ui/tok
 - Violet acts, yellow is the light and the place where things land, white is paper. Yellow never lies on white without violet around it. Use the tokens, not hex values. The exceptions are in `brand/DESIGN.md`.
 - Red marks only what is cut or covered. Never decoration, never an error.
 - Paper is square. What holds things is rounded, in the ratio of the logo's tile. A shadow means "lifted" and nothing else.
-- The home screen shows what works today and nothing else. Its nine pages say in one true sentence each what they do. A new feature gets a page only when it is built.
+- The home screen shows what works today and nothing else. Its twelve pages say in one true sentence each what they do. A new feature gets a page only when it is built.
 - A source is always letter + notch pattern + colour. Colour is never the only cue.
 - Every drag has a tap route and a keyboard route. Targets are at least 44 px.
 - A press only becomes a drag after moving 6 px, however long it is held.
@@ -60,9 +62,11 @@ The app is the logo at work. `brand/DESIGN.md` has the whole system, `src/ui/tok
 - `npm run walk` uses the real app offline in Chrome by mouse, touch and keyboard, and reads the exports back with PDFKit
 - `python3 -B brand/source/build.py && node brand/source/export.mjs .` redraws the logo and every app icon in `brand`. Copy the icons on to `public`, `src-tauri/icons` and `src-android/res`, and never edit them by hand
 - What people see of a shared link is `SHARED` in `vite.config.ts` and `brand/social/link-preview-1200x630.png`, which the web build copies by itself. The Mac and Android apps do not carry it
+- `npm run proof:safari` runs the self-test in Safari's engine, with no window to be seen. Run it after any change to workers or chunks
 - `npm run budget` checks sizes and licences. Run it after every build. It needs `cargo`
 - `node scripts/heavy.mjs` merges about 300 MB. Build first. Writes about 600 MB under `fixtures/out/heavy`. `node scripts/heavy.mjs 40` also packs the result to 40 MB
 - `npm run mac` builds the Mac app, checks its seal, packs a zip to share in `release`, and builds the web app again. `tauri build` alone leaves the Mac version of the page in `dist`
+- `node scripts/fonts.mjs` fetches the free fonts anew, checks each against its fingerprint and writes `fonts`, `src/ui/free.ts` and `public/fonts.txt`. Never edit those by hand, and never trim Carlito: its licence keeps the name for the unchanged font
 - `npm run test:rust` checks the Mac save code in a second, without building the app
 - `node scripts/corpus.mjs [folder]` exports every PDF it finds and lists any the export check refuses. With no folder it uses the PDFs that come with macOS. Run it after any change to `src/engine` or `src/export`: a false refusal blocks real work
 - `node scripts/walk.mjs desk rough` runs only the named walks. It needs a build and `node fixtures/samples.mjs`, which `npm run walk` does by itself
@@ -125,6 +129,11 @@ The app is the logo at work. `brand/DESIGN.md` has the whole system, `src/ui/tok
 - A half-drawn box looks like a black-out. It holds the export back, and leaving it is said out loud.
 - The loupe works out by geometry which box a press means (`boxAt`). Boxes on neighbouring lines are closer together than a finger is wide.
 - The bar for lifted pages can come up under the pointer. `Hand.svelte` ignores the second click of a double click.
+- A part that loads later must not take code from the file of a worker. Safari then starts the worker a second time, and that one knows of no open file. What both need goes into the chunk `shared` (`vite.config.ts`), and `npm run budget` checks it.
+- Places from the text engine are in the points of the page as PDFium shows it, from the top left corner. `UserUnit` counts for neither.
+- Watermarks come off the file before any words are changed (`Draft.clean`), so a change of words that lay in a watermark goes with it (`gone` in `edits.ts`) and comes back with undo.
+- The free fonts in `fonts` lend single letters (`src/ui/lender.ts`). They stay out of the first load and off the service worker's list: a font is fetched from our own address when a letter needs it, and a used one is kept through an update (`src/sw.js`). Lent fonts belong to one draft, never to the engine as a whole.
+- How bold a letter must be comes from the engine (`need.bold`), never from the name of its font. A font for all weights has one name for them all.
 - Vite allows one preview server per project at a time, so never run two walks at once.
 - The bars of the reader lie over the pages (`LEAD` in `Reader.svelte`). Whoever moves the scroll from code calls `moved()` afterwards, not `look()`. Otherwise the app's own jump counts as somebody reading on, and the bars go away.
 - In the reader, set the height of the long sheet before its scroll position. A sheet that is still short stops the scroll at 0, and 0 then becomes the place where reading stopped.

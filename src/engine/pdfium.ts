@@ -878,6 +878,11 @@ export class PdfDocument {
     return found;
   }
 
+  /** Its owner locked it against changes, or against reading without a password. */
+  guarded(): boolean {
+    return this.engine.api.FPDF_GetSecurityHandlerRevision(this.handle) >= 0;
+  }
+
   /** Always a complete new file, never an update appended to an old one. */
   save(): Uint8Array<ArrayBuffer> {
     const { api } = this.engine;

@@ -53,8 +53,10 @@
   const most = $derived(Math.floor(Math.sqrt((MOST_PIXELS * upright.width) / upright.height)));
   const across = $derived(Math.min(need, most));
   let drawn = $state(false);
+  const version = $derived(book.drawn.get(n) ?? 0);
+  let last = 0;
   $effect(() => {
-    const [wide, night] = [across, dark];
+    const [wide, night, now] = [across, dark, version];
     const high = Math.max(1, Math.round((wide * leaf.upright.height) / leaf.upright.width));
     let forget = () => {};
     const want = () => {
@@ -64,15 +66,20 @@
       };
       forget = thumbs.want(leaf.source, leaf.index, wide, high, show, { dark: night, rank });
     };
-    if (!untrack(() => drawn)) want();
-    const wait = untrack(() => drawn) ? setTimeout(want, 90) : 0;
+    book.views.set(n, { width: wide, height: high, dark: night });
+    // Another size can wait until the fingers rest. Other words cannot.
+    const soon = !untrack(() => drawn) || now !== last;
+    last = now;
+    if (soon) want();
+    const wait = soon ? 0 : setTimeout(want, 90);
     return () => (clearTimeout(wait), forget());
   });
 
   /** Enlarged beyond what one picture can hold, the part on the screen gets a sharp one of its own. */
+  let closest = 0;
   let part = $state.raw<{ x: number; y: number; width: number; height: number } | null>(null);
   $effect(() => {
-    const [here, night, whole] = [resting && need > most, dark, { width: need, height: Math.round(upright.height * devicePixelRatio) }];
+    const [here, night, now, whole] = [resting && need > most, dark, version, { width: need, height: Math.round(upright.height * devicePixelRatio) }];
     if (need <= most) part = null;
     if (!here) return;
     let wanted = true;
@@ -89,7 +96,8 @@
         paint(close, picture, leaf.marks, part);
       }
       picture.close();
-    }, 60);
+    }, now === closest ? 60 : 0);
+    closest = now;
     return () => ((wanted = false), clearTimeout(wait));
   });
   const share = (value: number) => `${value * 100}%`;
@@ -98,9 +106,12 @@
 
   // svelte-ignore state_referenced_locally
   let words = $state.raw<Words | undefined>(book.readNow(n));
+  let read = untrack(() => book.worded.get(n) ?? 0);
   const hits = $derived(book.hits.filter((h) => h.leaf === n));
   $effect(() => {
-    if (words || !(resting || hits.length)) return;
+    const now = book.worded.get(n) ?? 0;
+    if ((words && now === read) || !(resting || hits.length)) return;
+    read = now;
     let here = true;
     book.read(n).then(
       (found) => here && ((words = found), onwords()),

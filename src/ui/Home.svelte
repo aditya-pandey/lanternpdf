@@ -13,12 +13,15 @@
   /** Only what works today. Each with a drawing of what it does to a page. */
   const CAN = [
     ['read', 'Read', 'Scroll, search and copy. It opens again on the page where you stopped.'],
+    ['edit', 'Edit text', 'Press a line and type. The new words take the font, size and colour of the old ones.'],
+    ['mark', 'Highlight', 'Mark words and write notes beside them.'],
     ['merge', 'Merge', 'Pages of many PDFs and photos, joined into one file.'],
     ['order', 'Reorder', 'Lift a page and put it where it belongs, by mouse, finger or keyboard.'],
     ['split', 'Split', 'Cut between any two pages. Each part is saved as its own PDF.'],
     ['turn', 'Turn', 'Turn, copy or remove single pages. Your own files stay as they are.'],
     ['scan', 'Scan', 'Photograph a paper. It is laid flat and lit evenly.'],
     ['black', 'Black out', 'What lies under a black box is not in the new file. That is checked before it is saved.'],
+    ['water', 'Remove watermark', 'It comes off every page at once, and what lies under it stays.'],
     ['size', 'Fit a size', 'Under 200 KB, 2 MB or a limit of your own.'],
     ['clean', 'Remove hidden data', 'Names on comments, camera location and old titles stay out of the export.'],
   ] as const;
@@ -116,7 +119,7 @@
         <button onclick={() => (desk.problems = [])}>Dismiss</button>
       </div>
     {:else}
-      <p class="about">Read, scan, arrange, black out and shrink them. Free, no account, and nothing leaves this device.</p>
+      <p class="about">Read, edit, scan, arrange, black out and shrink them. Free, no account, and nothing leaves this device.</p>
     {/if}
     <div class="go">
       <button class="button light" onclick={() => desk.pick()}>Choose files</button>
@@ -179,6 +182,21 @@
             <path class="light" d={FOLD} />
             <path class="light" d="M7 49h50v15H7z" />
             <path class="line" d="M11 32h34M11 56h42M61 56h13M11 72h62M11 88h55M11 104h62" />
+          {:else if art === 'edit'}
+            <path class="paper" d={SHEET} />
+            <path class="light" d={FOLD} />
+            <path class="line" d="M11 32h34M11 56h30M11 80h62M11 96h48" />
+            <path class="figure" d="M44 44h12v4h-4v16h4v4H44v-4h4V48h-4z" />
+          {:else if art === 'mark'}
+            <path class="paper" d={SHEET} />
+            <path class="light" d={FOLD} />
+            <path class="light" d="M7 41h62v15H7zM7 57h34v15H7z" />
+            <path class="line" d="M11 32h34M11 48h54M11 64h26M11 88h62M11 104h40" />
+          {:else if art === 'water'}
+            <path class="paper" d={SHEET} />
+            <path class="light" d={FOLD} />
+            <path class="line" d="M11 32h34M11 48h62M11 64h62M11 80h62M11 96h40" />
+            <path class="snip" d="M8 106 78 36" />
           {:else if art === 'merge'}
             <path class="behind" d="M0 0H58V28H86V134H0Z" transform="translate(14 -14)" />
             <path class="paper" d={SHEET} />

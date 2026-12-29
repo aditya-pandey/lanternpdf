@@ -35,6 +35,14 @@ export const tauriHost: HostBridge = {
   },
   pick: async () => (await invoke<Entry[]>('pick_files', { photos: false })).map(toArrived),
   photograph: async () => (await invoke<Entry[]>('pick_files', { photos: true })).map(toArrived),
+  fonts: {
+    open: async () => true,
+    ask: async () => true,
+    find: async (name) => {
+      const bytes = new Uint8Array(await invoke<ArrayBuffer>('find_font', { name }));
+      return bytes.length ? bytes : null;
+    },
+  },
   openLink: (url) => invoke('open_link', { url }),
   opener: { isOurs: () => invoke('is_opener'), make: () => invoke('make_opener') },
   async save(name, file) {

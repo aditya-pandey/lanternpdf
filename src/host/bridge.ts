@@ -56,6 +56,15 @@ export interface HostBridge {
     /** Asks the device, which asks the person. Resolves to what is left for them to do, or null. */
     make(): Promise<string | null>;
   };
+  /** The fonts of this device, for letters that a file lacks. Left out where an app cannot have them. */
+  fonts?: {
+    /** Whether they can be read now. In a browser the person has to allow it first. */
+    open(): Promise<boolean>;
+    /** Asks for that. Has to be called right in the press of a button. */
+    ask(): Promise<boolean>;
+    /** The file with the font that a PDF calls `name`, or null. */
+    find(name: string): Promise<Uint8Array | null>;
+  };
   /** Opens a web address outside the app. Left out where an ordinary link does that by itself. */
   openLink?(url: string): Promise<void>;
 }

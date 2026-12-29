@@ -62,6 +62,7 @@
         canvas.dataset.drawn = '';
       };
       // After the pages themselves.
+      void book.drawn;
       return thumbs.want(source, index, width, Math.max(1, Math.round((width * upright.height) / upright.width)), show, { dark: night, rank: () => 1000 });
     };
   }

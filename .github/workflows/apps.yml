@@ -25,7 +25,7 @@ jobs:
       - run: rustup update stable --no-self-update && rustup default stable
       - name: Check how files are saved and links are opened
         run: |
-          for part in save link; do rustc --edition 2024 --test "src-tauri/src/$part.rs" -o "$part-test.exe" && "./$part-test.exe"; done
+          for part in save link fonts; do rustc --edition 2024 --test "src-tauri/src/$part.rs" -o "$part-test.exe" && "./$part-test.exe"; done
           if [ "$RUNNER_OS" = Windows ]; then rustc --edition 2024 --test src-tauri/src/opener.rs -o opener-test.exe && ./opener-test.exe; fi
 
       - name: Build for Mac

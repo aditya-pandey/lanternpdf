@@ -5,13 +5,16 @@
 
 # Lantern PDF
 
-Read a PDF, or put the pages of many PDFs and photos in order, black out what is private, and export one file that fits. Free, without an account. Your files never leave your device.
+Read a PDF, change its words, or put the pages of many PDFs and photos in order, black out what is private, and export one file that fits. Free, without an account. Your files never leave your device.
 
 **Use it in the browser: [lanternpdf.netlify.app](https://lanternpdf.netlify.app)**
 
 ![The home screen: "Everything your PDFs need", two buttons and a small drawing for each thing the app can do](docs/pictures/home.png)
 
 - **Read** with search, chapters, copying and dark pages
+- **Edit text** right on the page. New words take the font, size and colour of the old ones, and nothing else moves
+- **Remove a watermark** from every page at once
+- **Highlight** words and write notes
 - **Merge, reorder, split and turn** pages from many files
 - **Scan** paper with the phone's camera, or from photos
 - **Black out** what is private. What lies under a box stays out of the new file, and that is checked before it is saved
@@ -62,6 +65,18 @@ Open one PDF and it is there to be read: one smooth scroll, with search, content
 **Home** is always at the top left. It leaves your pages as they are, and lists the PDFs you opened last, so one press opens them again. For that, Lantern PDF keeps a copy of up to 10 files (300 MB together, none above 100 MB) on this device only. Take single files off the list, or clear it, and the copies are gone.
 
 Scans are pictures, so their words cannot be searched or copied. The same goes for a page you put a black box on, here and in the file you export.
+
+### Editing text
+
+Press **Edit text**, then any line, and type. What you see is the real page, made anew with each letter. The new words take the font of the old ones from the file, or the same font from your computer. If neither has a letter, it comes from one of six free fonts that go with the app and look like Arial, Times New Roman, Courier New, Calibri, Cambria and Georgia, and a note says so. Undo works for every change, and **Back to the original** for all of them.
+
+**Download** and **Share** give a finished copy, called "name edited.pdf". Your own file stays as it is. Before a copy is saved, each changed page is compared with the original, and if anything outside the changed lines had moved, nothing is saved. Changes are kept on this device until you come back. Editing does not hide secrets: use **Black out** for that.
+
+Scans hold no words that could be changed, and scripts whose letters join, such as Hindi, cannot be changed yet.
+
+### Removing a watermark
+
+Choose **More**, then **Remove watermark**. The app shows what it found, and on which pages, and you choose what goes. If it is not in the list, press the watermark on the page. It comes off every page, and what lies under it stays. A watermark that is part of a scanned picture cannot be lifted off. This is for files you have the right to change.
 
 ### Scanning paper
 
@@ -123,8 +138,8 @@ How the code is put together, and the rules it keeps, is in [CLAUDE.md](CLAUDE.m
 
 ## Built with
 
-[PDFium](https://pdfium.googlesource.com/pdfium/) through [EmbedPDF](https://www.embedpdf.com), [pdf-lib](https://github.com/cantoo-scribe/pdf-lib), [Svelte](https://svelte.dev) and [Tauri](https://tauri.app). The letters are Bricolage Grotesque, under the SIL Open Font License (`src/ui/bricolage.LICENSE.txt`).
+[PDFium](https://pdfium.googlesource.com/pdfium/) through [EmbedPDF](https://www.embedpdf.com), [pdf-lib](https://github.com/cantoo-scribe/pdf-lib), [Svelte](https://svelte.dev) and [Tauri](https://tauri.app). The letters are Bricolage Grotesque, under the SIL Open Font License (`src/ui/bricolage.LICENSE.txt`). So are the fonts that help when text is changed: Arimo, Tinos, Cousine, Carlito, Caladea and Gelasio (`fonts/README.md`).
 
 ## Licence
 
-Lantern PDF is free software under the [MIT licence](LICENSE). The font and the parts listed above keep their own licences.
+Lantern PDF is free software under the [MIT licence](LICENSE), all but the folder `text`: the engine that changes text belongs to Lantern PDF SDK and has [terms of its own](text/LICENSE.txt). You may use it and pass it on as a part of this app. The fonts and the parts listed above keep their own licences.

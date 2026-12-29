@@ -56,6 +56,27 @@ export async function selftest(all: Io): Promise<Line[]> {
       return `${pages.length} pages, ${pdf.size} bytes`;
     });
   }
+  await run('the words of a page can be changed', async () => {
+    const one = await io.inputs[0]!.read();
+    await remote.write('0', one);
+    const { lines } = await remote.shape('0', 0, []);
+    const line = lines[0]!;
+    must(line, 'no line was found');
+    const change = { page: 0, at: line.at, old: line.text, text: `${line.text} and more` };
+    const { told, lines: now } = await remote.shape('0', 0, [change]);
+    must(told[0]!.ok && now.some((l) => l.text === change.text), `it was not made: ${JSON.stringify(told)}`);
+    const { pdf } = await remote.edited('0', [change], []);
+    return `"${line.text}" became "${change.text}", ${pdf.size} bytes`;
+  });
+  await run('what repeats on the pages can be taken off', async () => {
+    await remote.write('0', await io.inputs[0]!.read());
+    const found = await remote.watermarks('0');
+    const one = found.find(({ kind }) => kind === 'drawing');
+    must(one, `it was not found: ${JSON.stringify(found.map(({ kind, text }) => [kind, text]))}`);
+    const pages = await remote.clean('0', one!.bits);
+    must(pages.length === one!.pages.length && pages.length > 1, `it came off ${pages.length} of ${one!.pages.length} pages`);
+    return `a drawing came off ${pages.length} pages`;
+  });
   await run('IndexedDB keeps a file', async () => {
     const open = indexedDB.open('selftest', 1);
     open.onupgradeneeded = () => open.result.createObjectStore('f');
@@ -86,6 +107,7 @@ export async function selftest(all: Io): Promise<Line[]> {
     return result;
   });
   await run('the real interface: one PDF from outside is read', () => reading(io));
+  await run('the real interface: words are changed on the page', () => writing(io));
   // The hidden-window check hands over none, and `proof-mac.mjs` counts the scanned pages.
   if (all.inputs.some(paper)) await run('the real interface: photos of paper are laid flat', () => scanning({ ...all, inputs: all.inputs.filter(paper) }));
   await run('the real interface: open, lift, place, cut, export', () => drive(io));
@@ -134,9 +156,10 @@ async function reading(io: Io): Promise<string> {
   const inside = ink(now.getBoundingClientRect());
   if (inside < 0.05) throw new Error(`the mark for "${word}" does not lie on its letters: ${inside}`);
   const corner = () => { const all = canvas.getBoundingClientRect(); return ink(new DOMRect(all.x + 4, all.y + 4, 20, 20)); };
-  await press(/^Dark$/);
+  const dark = async () => (button(/^Dark/) || (await press(/^More$/)), await press(/^Dark/));
+  await dark();
   await until('dark paper', () => corner() > 0.99);
-  await press(/^Dark$/);
+  await dark();
   await until('white paper', () => corner() === 0);
   if (order()) throw new Error('reading put pages on the table');
   await press(/^Arrange$/, document.querySelector('.reader')!);
@@ -146,6 +169,52 @@ async function reading(io: Io): Promise<string> {
   await until('an empty table', () => button(/^Choose files$/));
   await unmount(app);
   return `first page after ${took} ms, found "${word}", ${Math.round(inside * 100)}% ink under the mark, then ${pages}`;
+}
+
+/** Changes a line the way a person does, with letters from a font of this computer, and saves the file. */
+async function writing(io: Io): Promise<string> {
+  await forget();
+  let saved: Blob | undefined;
+  const fonts = __NATIVE__ ? (await import('./host/tauri.ts')).tauriHost.fonts : undefined;
+  if (fonts && ((await fonts.find('Georgia-Bold'))!.length < 10_000 || (await fonts.find('No Such Font')))) throw new Error('the fonts of this computer are not found by name');
+  const app = mount(App, {
+    target: document.getElementById('app')!,
+    props: { host: { kind: 'web', camera: false, ...(fonts && { fonts }), photograph: async () => [], listen: async (take) => take([io.inputs[0]!], true), pick: async () => [], save: async (name, file) => ((saved = file), `Saved ${name}.`), saveAll: async () => '' } },
+  });
+  const canvas = await until('the first page', () => document.querySelector<HTMLCanvasElement>('.reader .leaf.drawn canvas'));
+  if (button(/^Edit text$/)) await press(/^Edit text$/);
+  else (await press(/^More$/), await press(/^Edit text$/));
+  const line = await until('a line', () => document.querySelector<HTMLElement>('button.line:not(.stuck)'));
+  const box = line.getBoundingClientRect();
+  const old = line.getAttribute('aria-label')!.replace('Change: ', '');
+  const at = { bubbles: true, cancelable: true, clientX: box.right - 2, clientY: box.y + box.height / 2, button: 0, detail: 1, pointerId: 1, isPrimary: true, pointerType: 'mouse' };
+  const under = document.elementFromPoint(at.clientX, at.clientY)!;
+  under.dispatchEvent(new PointerEvent('pointerdown', at));
+  under.dispatchEvent(new MouseEvent('mousedown', at));
+  window.dispatchEvent(new MouseEvent('mouseup', at));
+  under.dispatchEvent(new MouseEvent('click', at));
+  const field = await until('the cursor', () => document.querySelector('.line.open') && document.querySelector<HTMLInputElement>('.field'));
+  field.focus();
+  const times: number[] = [];
+  let now = old;
+  for (const letter of ' Quay') {
+    const wide = document.querySelector('.line.open')!.getBoundingClientRect().width;
+    const began = performance.now();
+    document.execCommand('insertText', false, letter);
+    now += letter;
+    // A space at the end of a line paints nothing yet.
+    await until(`the letter ${letter}`, () => (letter === ' ' ? field.value === now : document.querySelector('.line.open')!.getBoundingClientRect().width > wide));
+    times.push(Math.round(performance.now() - began));
+  }
+  await press(/^Done$/);
+  await until('the picture', () => canvas.isConnected);
+  field.blur();
+  await press(/^Download$/);
+  await until('the finished file', () => saved);
+  await io.write('edited.pdf', saved!);
+  for (const key of Object.keys(localStorage)) if (key.startsWith('lantern-pdf-edits/')) localStorage.removeItem(key);
+  await unmount(app);
+  return `"${old}" became "${now}", each letter after ${times.join(', ')} ms`;
 }
 
 /** Takes every photo through the scanner, in another look each, and exports what became of them. */

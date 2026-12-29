@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod fonts;
 mod link;
 mod opener;
 mod save;
@@ -147,6 +148,12 @@ async fn read_file(path: String, files: State<'_, Files>) -> Result<Response, St
         ErrorKind::PermissionDenied => "this computer does not let Lantern PDF read it.".into(),
         _ => e.to_string(),
     })
+}
+
+/// The font of this computer that a PDF calls `name`, for letters that the file lacks. Empty when it is not here.
+#[tauri::command]
+async fn find_font(name: String) -> Response {
+    Response::new(fonts::find(&name).unwrap_or_default())
 }
 
 /// Splits a save into its name and bytes. Folder parts in the name are ignored.
@@ -326,6 +333,7 @@ fn main() {
         take_waiting,
         pick_files,
         read_file,
+        find_font,
         pick_folder,
         save_in_folder,
         save_file,
@@ -339,6 +347,7 @@ fn main() {
         take_waiting,
         pick_files,
         read_file,
+        find_font,
         pick_folder,
         save_in_folder,
         save_file,

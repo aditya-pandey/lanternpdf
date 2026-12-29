@@ -1,6 +1,6 @@
 {
   "name": "lantern-pdf",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -16,10 +16,11 @@
     "budget": "node scripts/budget.mjs",
     "build:selftest": "VITE_SELFTEST=1 tauri build --bundles app --features selftest --config '{\"identifier\":\"app.lanternpdf.selftest\"}'",
     "proof:mac": "node scripts/proof-mac.mjs && node scripts/throttle.mjs",
+    "proof:safari": "VITE_SELFTEST=1 vite build --outDir dist-selftest-web && node scripts/proof-safari.mjs",
     "proof:open": "node scripts/proof-open.mjs",
     "mac": "node scripts/mac.mjs",
     "android": "node scripts/android.mjs",
-    "test:rust": "mkdir -p fixtures/out && for part in save link; do rustc --edition 2024 --test src-tauri/src/$part.rs -o fixtures/out/$part-test && fixtures/out/$part-test || exit 1; done"
+    "test:rust": "mkdir -p fixtures/out && for part in save link fonts; do rustc --edition 2024 --test src-tauri/src/$part.rs -o fixtures/out/$part-test && fixtures/out/$part-test || exit 1; done"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "2.11.1",

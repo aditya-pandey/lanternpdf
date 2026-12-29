@@ -68,6 +68,18 @@ const choice = (accept: string, set: (input: HTMLInputElement) => void = (input)
     input.click();
   });
 
+interface LocalFont {
+  postscriptName: string;
+  fullName: string;
+  blob(): Promise<Blob>;
+}
+/** Only some browsers on computers can read fonts, and only once the person has allowed it. */
+const { queryLocalFonts } = window as { queryLocalFonts?: () => Promise<LocalFont[]> };
+let known: Promise<LocalFont[]> | undefined;
+const local = () => (known ??= queryLocalFonts!.call(window).catch(() => ((known = undefined), [])));
+const allowed = async () => (await navigator.permissions.query({ name: 'local-fonts' as PermissionName })).state === 'granted';
+const bare = (name: string) => name.replace(/^[A-Z]{6}\+/, '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/psmt|mt$|ps(?=bold|italic|$)|regular$|(?<!new)roman$/g, '');
+
 /** Phones and tablets have a camera of their own. A computer would only show its files. */
 const camera = matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
 
@@ -101,6 +113,18 @@ export const webHost: HostBridge = {
 
   pick: () => choice('.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'),
   photograph: (from) => (camera && from === 'any' ? choice('image/*', (input) => input.setAttribute('capture', 'environment')) : choice('image/*,.heic,.heif')),
+
+  ...(queryLocalFonts && {
+    fonts: {
+      open: allowed,
+      ask: async () => (await local()).length > 0,
+      async find(name) {
+        const [all, key] = [await local(), bare(name)];
+        const font = key && (all.find((one) => bare(one.postscriptName) === key) ?? all.find((one) => bare(one.fullName) === key));
+        return font ? new Uint8Array(await (await font.blob()).arrayBuffer()) : null;
+      },
+    },
+  }),
 
   async save(name, file) {
     const said = await choose(name, 'PDF', 'application/pdf', async () => file);

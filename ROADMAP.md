@@ -9,6 +9,8 @@ Researched on 2026-12-25 from pricing pages, licence files and source code. Noth
 | Feature | Who charges | Verdict |
 |---|---|---|
 | Reading: search, contents, copy, links, dark pages, back to where you stopped, locked files with their password | Not researched | Built. Scans have no words to search or copy until OCR. No highlights, notes, printing or two pages side by side yet |
+| Edit text in place, in its own font | Adobe Pro, PDF Expert, Foxit | Built. A longer text stays on its line. No new text on an empty place yet, and no scripts whose letters join |
+| Remove watermarks | Not researched | Built. Not where it is part of a scanned picture |
 | Scanning: photos of paper become flat, evenly lit pages, in colour, grey or black and white | Not researched | Built. On Android it uses the phone's camera app. HEIC only where the browser reads it, which the Mac app and the Android app do. No live camera view, no curved pages, and no words to search until OCR |
 | Target size (200 KB, 2 MB, custom) | Smallpdf, PDF Expert, Foxit | Built. Only pictures get softer. Text, drawings, stencils, pictures that are partly hidden by a mask and inline pictures stay as they are. Black and white scans hardly get smaller yet |
 | Black-out | Adobe Pro, PDF Expert, Foxit, Nitro | Built. The page becomes a picture, and so does any page that shares what is under the box or a font that tells of it |
@@ -24,7 +26,7 @@ The paid features that people use most, without novelty. The order is a judgemen
 | PDF to Word | `pdf-to-docx-browser` | Approximate layout |
 | Tables to Excel and CSV | own detector, `hucre` | Borderless tables need help by hand |
 | Scans to real text (OCR): English, Hindi and more | `tesseract.js` 7, pin core 7.0.0; about 1.2 MB plus 1 to 2 MB a language | No handwriting; Hindi weaker; slow on phones |
-| Edit existing text and pictures | PDFium | Small fixes in place, otherwise cover and retype |
+| Add text, re-wrap paragraphs, change pictures | our text engine | After text editing in place, which is built |
 | Word, PowerPoint and Excel to PDF | `ooxml-pages`, `documonster`, open fonts | Close, not identical |
 
 ### 2. Sign, protect, finish

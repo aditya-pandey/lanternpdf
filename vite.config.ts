@@ -27,7 +27,7 @@ const DEVELOPERS = existsSync('developers/index.html');
 /** What people see when somebody shares the link. */
 const SHARED = {
   title: 'Lantern PDF: free PDF tools, no upload',
-  says: 'Read, merge, reorder, split, scan, black out and shrink PDFs in your browser. No account, and your files never leave your device.',
+  says: 'Read, edit, merge, reorder, split, scan, black out and shrink PDFs in your browser. No account, and your files never leave your device.',
   picture: 'link-preview.png',
   shows: 'Everything your PDFs need. Free. No account. No upload.',
 };
@@ -54,7 +54,8 @@ function offline(): Plugin {
     generateBundle: {
       order: 'post',
       handler(_options, bundle) {
-        const built = Object.keys(bundle).filter((f) => !f.endsWith('.map'));
+        // The free fonts are 6 MB, and most people never need one.
+        const built = Object.keys(bundle).filter((f) => !/\.(map|ttf)$/.test(f));
         const copied = readdirSync('public').filter((f) => !f.startsWith('_') && !f.startsWith('.'));
         const files = [...new Set(['index.html', ...built, ...copied])].sort();
         const hash = createHash('sha256');
@@ -84,7 +85,8 @@ export default defineConfig({
   plugins: [svelte(), ...(native ? [] : [offline()])],
   define: { __NATIVE__: JSON.stringify(native), __ANDROID__: JSON.stringify(android), __DEVELOPERS__: JSON.stringify(DEVELOPERS ? `${native ? SITE : ''}/developers/` : '') },
   build: { outDir: android ? 'dist-android' : 'dist', target: ['safari16.4', 'chrome111', 'firefox115'], assetsInlineLimit: 0, modulePreload: { polyfill: false } },
-  worker: { format: 'es' },
+  // A part that is loaded later must not take code from the file that starts its worker. Safari would start that file a second time, with nothing in it.
+  worker: { format: 'es', rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'shared', test: /src\/(engine\/pdfium|core\/)|@embedpdf|rolldown/ }] } } } },
   // Without this it also looks through developers/ and old builds.
   optimizeDeps: { entries: ['index.html'] },
   server: { port: 5183, strictPort: true },

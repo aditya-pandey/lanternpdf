@@ -300,7 +300,7 @@
   function press(event: MouseEvent) {
     aimed = null;
     pulled = false;
-    if (finger || event.button !== 0 || (event.target as Element).closest('button')) return;
+    if (pen?.on || finger || event.button !== 0 || (event.target as Element).closest('button')) return;
     const box = scroll.getBoundingClientRect();
     if (event.clientX - box.left > scroll.clientWidth || event.clientY - box.top > scroll.clientHeight) return;
     // Left to itself the browser would choose by its own idea of where the letters are.
@@ -523,6 +523,42 @@
     scroll.focus({ preventScroll: true });
   }
 
+  // Changing the text
+
+  const pen = $derived(book.pen);
+  const edited = $derived(!!pen?.edits.done.length);
+  onMount(() => {
+    if (book.file && !book.file.locked && kept(`lantern-pdf-edits/${book.file.print}`)) void book.write(desk.host, desk.thumbs).catch((error: unknown) => say(why(error)));
+  });
+  async function edit(at?: { leaf: number; x: number; y: number } | 'marks') {
+    if (book.file!.locked) return say('A file with a password can be read here, but not changed.');
+    try {
+      const pen = await own.write(desk.host, desk.thumbs);
+      if (left()) return;
+      if (finding) closeFind();
+      unhold();
+      editing = null;
+      bare = false;
+      pen.on = true;
+      if (!at) return;
+      if (at === 'marks') return void pen.seek(book.page);
+      await pen.look(at.leaf);
+      await pen.press(at.leaf, at.x, at.y, 6);
+    } catch (error) {
+      say(why(error));
+    }
+  }
+  function editHeld() {
+    const [{ leaf, at }] = held!;
+    const area = rectsOf(book.readNow(leaf)!, at, at + 1)[0];
+    void edit(area && { leaf, x: area.x + 1, y: area.y + area.height / 2 });
+  }
+  function doneEditing() {
+    pen!.end();
+    scroll.focus({ preventScroll: true });
+  }
+  const showChange = (n: number) => (n < range[0] || n > range[1] || Math.abs(n - book.page) > 1) && toPageNumber(n);
+
   // What lies beside chosen words, and marks
 
   /** Where something on a page lies in the view. */
@@ -672,7 +708,7 @@
   let menuBefore = false;
   let lastTap = { at: -Infinity, x: 0, y: 0 };
   function tapped(event: MouseEvent) {
-    if (!finger || (event.target as Element).closest('a, button') || held || heldBefore || menuBefore) return;
+    if (pen?.on || !finger || (event.target as Element).closest('a, button') || held || heldBefore || menuBefore) return;
     const { clientX: x, clientY: y, timeStamp: at } = event;
     if (at - lastTap.at < 320 && Math.hypot(x - lastTap.x, y - lastTap.y) < 40) {
       lastTap.at = -Infinity;
@@ -709,15 +745,16 @@
   let busy = false;
   /** Somebody may have gone on to something else by then. */
   const report = (what: string) => (left() ? desk.tell(what) : say(what));
-  async function goesOut(work: (name: string, pdf: Blob) => Promise<unknown>) {
+  async function goesOut(work: (name: string, pdf: Blob) => Promise<unknown>, keeps = true) {
     const { file } = own;
     if (busy || !file) return;
     busy = true;
     try {
       const { pdf, signed } = await own.out();
-      const done = await work(file.name, pdf);
-      if (signed) report('This PDF was signed. In a copy with marks the signature no longer counts.');
-      else if (typeof done === 'string') report(done);
+      const done = await work(edited ? file.name.replace(/(\.pdf)?$/i, ' edited.pdf') : file.name, pdf);
+      const more = edited && keeps && done !== null && own.pen!.left();
+      if (signed) report('This PDF was signed. In a changed copy the signature no longer counts.');
+      else if (more || typeof done === 'string') report(more || (done as string));
     } catch (error) {
       report(why(error));
     } finally {
@@ -726,7 +763,7 @@
   }
   const send = () => goesOut((name, pdf) => desk.host.send!(name, pdf));
   const download = () => {
-    const marked = own.marked.length > 0;
+    const marked = own.marked.length > 0 && !edited;
     return goesOut((name, pdf) => desk.host.save(marked ? name.replace(/(\.pdf)?$/i, ' marked.pdf') : name, pdf));
   };
 
@@ -738,7 +775,7 @@
   async function print() {
     if (printing !== null) return;
     if (!canPrint) return say(book.file ? 'Android cannot print a file that is locked with a password.' : 'Export your pages first. Then open that file and print it.');
-    if (desk.host.printFile) return goesOut((name, pdf) => desk.host.printFile!(name, pdf));
+    if (desk.host.printFile) return goesOut((name, pdf) => desk.host.printFile!(name, pdf), false);
     printing = 0;
     const run = ++prints;
     const wanted = () => run === prints && printing !== null;
@@ -781,7 +818,7 @@
   }
 
   let numbering = $state(false);
-  const bars = $derived(!bare || finding || open !== null || (contents && narrow) || numbering || editing !== null);
+  const bars = $derived(!bare || pen?.on || finding || open !== null || (contents && narrow) || numbering || editing !== null);
   function typed(event: KeyboardEvent & { currentTarget: HTMLInputElement }) {
     if (event.key !== 'Enter' && event.key !== 'Escape') return;
     event.preventDefault();
@@ -806,6 +843,7 @@
     const main = event.metaKey || event.ctrlKey;
     const name = event.key.toLowerCase();
     const typing = (event.target as Element).matches('input, textarea');
+    if (pen?.key(event, { done: doneEditing, save: download, show: showChange })) return true;
     aimed = null;
     if (main) {
       if (name === 'f') openFind();
@@ -869,12 +907,13 @@
 <main class={['reader', { narrow, night: dark, bare: !bars }]} aria-label={book.file ? book.name : 'Reading your pages'} bind:clientWidth={whole} {@attach arrive}>
   <header inert={narrow && finding} onfocusin={(e) => (e.target as Element).matches(':focus-visible') && (bare = false)}>
     <button class="button home-way" aria-label="Home" title="Home" onclick={() => desk.goHome()}><Icon name="home" /></button>
-    <h2><button class="opens" aria-expanded={open === 'files'} title={book.name || undefined} onclick={(e) => toggleMenu('files', e)}><span>{book.name || 'Your pages'}</span><Icon name="drop" /></button></h2>
+    <h2><button class="opens" aria-expanded={open === 'files'} title={book.name || undefined} onclick={(e) => toggleMenu('files', e)}><span>{book.name || 'Your pages'}</span>{#if edited}<em>{narrow || pen!.edits.out ? 'Edited' : 'Edited, not downloaded'}</em>{/if}<Icon name="drop" /></button></h2>
     {#if !narrow}
       <button class="button" aria-label="Contents" title="Contents" aria-pressed={contents} onclick={() => toggleContents(!contents)}><Icon name="list" /></button>
     {/if}
     <button class="button" aria-label="Search" title="Search" aria-pressed={finding} onclick={() => (finding ? closeFind() : openFind())}><Icon name="look" /></button>
     {#if book.file}
+      {#if !narrow}<button class="button" aria-label="Edit text" title="Edit text" aria-pressed={!!pen?.on} onclick={() => (pen?.on ? doneEditing() : void edit())}><Icon name="type" /></button>{/if}
       {#if desk.host.send}<button class="button" aria-label="Share" title="Share" onclick={send}><Icon name="share" /></button>
       {:else}<button class="button" aria-label="Download" title="Download" onclick={download}><Icon name="down" /></button>{/if}
     {/if}
@@ -889,8 +928,11 @@
         <Files all={others} onfile={toFile} onpick={does(() => desk.pick())} />
       {:else}
         {#if narrow}
+          {#if book.file && !pen?.on}<button onclick={does(edit)}><Icon name="type" />Edit text</button>{/if}
           <button class="arrange" onclick={does(onarrange)}><Icon name="order" />Arrange pages</button>
         {/if}
+        {#if book.file}<button onclick={does(() => edit('marks'))}><Icon name="water" />Remove watermark</button>{/if}
+        {#if edited}<button onclick={does(() => pen!.restore())}><Icon name="undo" />Back to the original</button>{/if}
         {#if book.file}<button onclick={does(download)}><Icon name="down" />Download</button>{/if}
         {#if canPrint}<button onclick={does(print)}><Icon name="print" />Print</button>{/if}
         <button aria-pressed={dark} onclick={does(() => ((dark = !dark), keep('lantern-pdf-dark', dark ? 'yes' : 'no')))}><Icon name="night" />Dark pages{#if dark}<span class="on"><Icon name="done" /></span>{/if}</button>
@@ -943,6 +985,7 @@
               onlink={(link, event) => void follow(n, link, event)}
             />
           {/each}
+          {#if pen?.on}<pen.parts.Layer {pen} {book} {shown} {dark} place={(n) => ({ left: margin + plan.lefts[n]!, top: plan.tops[n]!, width: plan.widths[n]!, height: plan.heights[n]! })} />{/if}
         </div>
       </div>
       {#if plan.height > tall * 2}<Slider {book} thumbs={desk.thumbs} {dark} shown={sliding || bars} at={Math.min(Math.max(along, 0), 1)} onmove={(to) => ((aimed = null), (scroll.scrollTop = to * (plan.height - tall)), moved())} />{/if}
@@ -961,6 +1004,7 @@
             onmark={markHeld}
             onsearch={seekHeld}
             onsend={sendHeld}
+            onedit={book.file && !book.file.locked && held?.[0].leaf === held?.[1].leaf ? editHeld : undefined}
             onchange={change}
             onremove={unmark}
             onclose={() => ((editing = null), scroll.focus({ preventScroll: true }))}
@@ -976,7 +1020,8 @@
       <div class="foot">
         {#if printing !== null}<p class="tip" role="status">Getting page {printing + 1} of {sizes.length} ready to print <button class="stop" onclick={() => (printing = null)}>Stop</button></p>{/if}
         {#if tip}<p class="tip" role="status">{tip}</p>{/if}
-        <div class="pills">
+        {#if pen && (pen.on || bars)}<pen.parts.Bar {pen} {narrow} ondone={doneEditing} onsave={download} onshow={showChange} />{/if}
+        <div class="pills" hidden={pen?.on}>
           {#if back}<button class="pill on-bar" onclick={goBack}><Icon name="back" />Back to page {back.page + 1}</button>{/if}
           <div class="pill on-bar goes" role="presentation" onfocusin={(e) => (e.target as Element).matches(':focus-visible') && (bare = false)}>
             {#if narrow}<button class="button" aria-label="Contents" aria-pressed={contents} onclick={() => toggleContents(!contents)}><Icon name="list" /></button>{:else}{@render smaller()}{/if}
@@ -1054,6 +1099,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  em {
+    flex: none;
+    padding: 1px 8px;
+    border-radius: 9px;
+    background: var(--light);
+    color: var(--on-light);
+    font-size: 12px;
+    font-style: normal;
   }
   .menu {
     position: absolute;
@@ -1200,7 +1254,7 @@
     gap: 8px;
     pointer-events: none;
   }
-  .pills {
+  .pills:not([hidden]) {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;

@@ -25,3 +25,6 @@ __pycache__/
 .playwright-mcp/
 .vscode/
 .idea/
+
+# PDFs from many programs, with parts of fonts that are not ours to pass on
+fixtures/edits

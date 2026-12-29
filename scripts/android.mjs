@@ -18,8 +18,8 @@ mkdirSync(out, { recursive: true });
 
 run('npx', ['vite', 'build', '--logLevel', 'warn'], { env: { ...env, LANTERN_PDF_ANDROID: '1', VITE_SELFTEST: test ? (process.env.VITE_SELFTEST ?? '') : '' } });
 cpSync('dist-android', `${out}/assets/site`, { recursive: true });
-// These belong to the web app. Android has its own icon.
-for (const file of readdirSync('public')) if (file !== 'favicon.ico') rmSync(`${out}/assets/site/${file}`, { force: true });
+// These belong to the web app. Android has its own icon. The licence of the fonts goes where the fonts go.
+for (const file of readdirSync('public')) if (!['favicon.ico', 'fonts.txt'].includes(file)) rmSync(`${out}/assets/site/${file}`, { force: true });
 writeFileSync(`${out}/AndroidManifest.xml`, read('src-android/AndroidManifest.xml').replaceAll('${id}', id).replaceAll('${label}', label));
 const bare = pack({
   out, manifest: `${out}/AndroidManifest.xml`, java: 'src-android/java', res: 'src-android/res', assets: `${out}/assets`,
@@ -48,5 +48,6 @@ const badge = tool('aapt2', 'dump', 'badging', apk);
 must(badge.includes(`package: name='${id}'`) && new RegExp(`sdkVersion:'${OLDEST}'[^]*targetSdkVersion:'${TARGET}'`, 'i').test(badge), `${id} ${version}, Android 10 and newer`);
 must(test === badge.includes('application-debuggable'), test ? 'can be looked into, for tests' : 'cannot be looked into');
 const size = sizeOf(apk);
-must(size < 5_000_000, `${(size / 1e6).toFixed(2)} MB of 5`);
+must(size < 7_000_000, `${(size / 1e6).toFixed(2)} MB of 7`);
+must(existsSync(`${out}/assets/site/fonts.txt`), 'the fonts come with their licence');
 console.log(`\nReady: ${apk}`);

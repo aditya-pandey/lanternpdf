@@ -1,0 +1,10 @@
+This folder is the text engine of Lantern PDF SDK, a commercial product.
+
+It comes with Lantern PDF, the app, and does its part when text in a PDF is edited. You may use it and pass it on
+unchanged as a part of Lantern PDF, also in copies of the app that you build or change yourself, free of charge.
+You may not use it in other software or change it. The MIT licence of this repository does not cover it.
+All other rights reserved. To use it in software of your own, write to lanternpdf@gmail.com.
+
+It is provided as it is, without warranty of any kind.
+
+The files are made elsewhere and copied here whole. Do not change them by hand.

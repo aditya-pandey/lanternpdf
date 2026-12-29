@@ -13,6 +13,8 @@
     canMark: boolean;
     canSearch: boolean;
     canSend: boolean;
+    /** Left out where nothing can be changed. */
+    onedit?: () => void;
     oncopy: () => void;
     onmark: (note: boolean) => void;
     onsearch: () => void;
@@ -23,7 +25,7 @@
     /** The note is to be written at once. */
     writing: boolean;
   }
-  let { spot, room, finger, mark, canMark, canSearch, canSend, oncopy, onmark, onsearch, onsend, onchange, onremove, onclose, writing }: Props = $props();
+  let { spot, room, finger, mark, canMark, canSearch, canSend, onedit, oncopy, onmark, onsearch, onsend, onchange, onremove, onclose, writing }: Props = $props();
 
   let [wide, high] = $state([0, 0]);
   const left = $derived(Math.max(8, Math.min(spot.x - wide / 2, room.width - wide - 8)));
@@ -55,8 +57,9 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="row" onmousedown={(event) => event.preventDefault()}>
       <button class="button" onclick={oncopy}><Icon name="copy" />Copy</button>
+      {#if onedit}<button class="button" aria-label="Change this text" title="Change this text" onclick={onedit}><Icon name="type" />{#if room.width > 480}Edit{/if}</button>{/if}
       {#if canMark}
-        <button class="button" onclick={() => onmark(false)}><Icon name="pen" />Highlight</button>
+        <button class="button" aria-label="Highlight" title="Highlight" onclick={() => onmark(false)}><Icon name="pen" />{#if room.width > 480}Highlight{/if}</button>
         <button class="button" aria-label="Add a note" title="Add a note" onclick={() => onmark(true)}><Icon name="note" /></button>
       {/if}
       {#if canSearch}<button class="button" aria-label="Find these words" title="Find in this file" onclick={onsearch}><Icon name="look" /></button>{/if}

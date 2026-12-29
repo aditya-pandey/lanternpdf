@@ -8,9 +8,8 @@
   import Icon from './Icon.svelte';
   import Logo from './Logo.svelte';
   import Loupe from './Loupe.svelte';
-  import Password from './Password.svelte';
   import Reader from './Reader.svelte';
-  import Scan from './Scan.svelte';
+  import type Scan from './Scan.svelte';
   import Switch from './Switch.svelte';
   import Table from './Table.svelte';
   import Ticket from './Ticket.svelte';
@@ -26,6 +25,12 @@
   let loupe = $state<ReturnType<typeof Loupe>>();
   let reader = $state<ReturnType<typeof Reader>>();
   let scan = $state<ReturnType<typeof Scan>>();
+  /** Few files have one, so its window comes when it is needed. */
+  const passwords = () => import('./Password.svelte').catch((error: unknown) => {
+    desk.dropLocked();
+    desk.problems = ['The window for the password could not be loaded. Check the connection and open the file again.'];
+    throw error;
+  });
   let ticket = $state<ReturnType<typeof Ticket>>();
   let room = $state(0);
   /** Judged by the table itself, because the ticket beside it takes a share of the window. */
@@ -254,13 +259,13 @@
 
   {#if !empty}<Ticket bind:this={ticket} {desk} onlift={(pages) => table?.bring(pages)} />{/if}
   {#if desk.scanning}
-    <div class="scanner" inert={!!desk.book}>{#key desk.scanning}<Scan bind:this={scan} {desk} sitting={desk.scanning} {notices} />{/key}</div>
+    <div class="scanner" inert={!!desk.book}>{#await import('./Scan.svelte') then { default: Scan }}{#key desk.scanning}<Scan bind:this={scan} {desk} sitting={desk.scanning} {notices} />{/key}{:catch}<div class="problems" role="alert"><p>The scanner could not be loaded. Check your connection, then load this page again.</p><button class="button" onclick={() => (desk.scanning = null)}>Close</button></div>{/await}</div>
   {/if}
   {#if desk.book}
     {#key desk.book}<Reader bind:this={reader} {desk} book={desk.book} {notices} onarrange={() => void arrange()} />{/key}
   {/if}
   {#if home}<Home {desk} />{/if}
-  {#if desk.asking}<Password {desk} asking={desk.asking} />{/if}
+  {#if desk.asking}{#await passwords() then { default: Password }}{#if desk.asking}<Password {desk} asking={desk.asking} />{/if}{/await}{/if}
   {#if over}<div class="over"><span>{desk.scanning && !desk.scanning.once ? 'Drop to scan or add' : desk.book || empty || desk.atHome ? 'Drop to open' : 'Drop to add at the end'}</span></div>{/if}
   <div class="spoken" aria-live="polite">{#key desk.news}<span>{desk.news.said}</span>{/key}</div>
 </div>
