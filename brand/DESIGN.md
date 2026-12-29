@@ -28,7 +28,7 @@ The values are in `src/ui/tokens.css`. Use the names, not a hex value. The excep
 - **A shadow means lifted.** Nothing else has one.
 
 ## Letters
-Figtree for everything, the name included. 600 for headings and buttons, 400 for the rest. Large sizes are set tight. Numbers are all equally wide.
+Bricolage Grotesque for everything, the name included. 700 for the name and the headline of the first screen, 600 for headings and buttons, 400 for the rest. Large sizes are set tight. Numbers are all equally wide.
 
 ## Movement
 Things move as paper would: up, over, down. On the home screen the lantern unfolds once (under a second), and the whole screen is then lifted off like a page (460 ms). Pages slide in 190 ms. With reduced motion nothing moves or tilts.

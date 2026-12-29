@@ -64,6 +64,11 @@ async function arranged(page) {
   await page.locator('.reader').getByRole('button', { name: 'Arrange', exact: true }).click();
   await page.locator('.reader').waitFor({ state: 'detached' });
 }
+/** Presses the bar beside the name, where no button is. */
+async function besideName(page) {
+  const free = await page.locator('.app > header').evaluate((bar) => { for (let x = 200; x < bar.clientWidth; x += 4) if ([x - 6, x, x + 6].every((at) => !document.elementFromPoint(at, 34)?.closest('button, a'))) return x; });
+  await page.locator('.app > header').click({ position: { x: free, y: 34 } });
+}
 const settled = async (page, want) => {
   for (let i = 0; i < 40 && (await order(page)) !== want; i++) await page.waitForTimeout(100);
   assert.equal(await order(page), want);
@@ -527,7 +532,7 @@ async function careful({ context, page, problems }) {
   await page.waitForTimeout(300);
   assert.equal(await top(), before, 'joining stays where you are');
 
-  await page.locator('.app > header').click({ position: { x: 330, y: 34 } });
+  await besideName(page);
   await scrollTo(200);
   await page.keyboard.press('Delete');
   await page.waitForTimeout(150);
@@ -1623,7 +1628,7 @@ async function sure({ context, page, problems }) {
   same(await order(page), `${all} A2`, 'a gap at the end stays at the end after copying');
   await fresh('Lease agreement.pdf');
   // An empty spot of the bar.
-  await page.locator('.app > header').click({ position: { x: 330, y: 34 } });
+  await besideName(page);
   await page.evaluate(() => document.activeElement.blur());
   await keys(page, 'Backspace');
   await page.waitForTimeout(250);
@@ -1732,11 +1737,11 @@ async function home({ context, page, problems }) {
   assert.equal(await can.getByRole('listitem').count(), 9);
   const look = await page.getByRole('heading', { name: 'What it does' }).boundingBox();
   assert.ok(look.y > 600 && look.y + look.height <= 900, 'the headline has the first screen, and what follows looks in');
-  // The toolkit for programmers is named in the menu and in the footer, and nowhere else. Without an address it is not named at all.
-  const dev = await page.locator('.home a', { hasText: /develop/i }).evaluateAll((all) => all.map((a) => [a.href, a.closest('header, footer')?.localName]));
-  if (dev.length) assert.deepEqual(dev, [[dev[0][0], 'header'], [dev[0][0], 'footer']]);
+  // The toolkit for programmers is named in the menu, in a part of its own at the end and in the footer. Without an address it is not named at all.
+  const dev = await page.locator('.home a', { hasText: /develop/i }).evaluateAll((all) => all.map((a) => [a.href, a.closest('header, footer, .build')?.localName]));
+  if (dev.length) assert.deepEqual(dev, [[dev[0][0], 'header'], [dev[0][0], 'section'], [dev[0][0], 'footer']]);
   assert.doesNotMatch(await page.locator('.home .words, .home .can').allTextContents().then((all) => all.join(' ')), /develop|toolkit/i);
-  step('home: one headline, nine abilities, and developers in the menu and the footer only');
+  step('home: one headline, nine abilities, and developers in the menu, a part of their own and the footer');
 
   // A file that cannot be opened is answered in place, and the headline stays readable.
   const [wrong] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Choose files' }).click()]);
@@ -1836,13 +1841,18 @@ async function home({ context, page, problems }) {
 
 async function homeTouch({ context, page, problems }) {
   page.setDefaultTimeout(6000);
-  for (const [width, height] of [[390, 844], [320, 568], [760, 360]]) {
+  for (const [width, height] of [[390, 844], [375, 667], [320, 568], [760, 360]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(150);
     await page.locator('.home').evaluate((h) => h.scrollTo(0, 0));
     for (const name of ['Choose files', 'Scan paper']) {
       const b = await page.getByRole('button', { name }).boundingBox();
       assert.ok(b.y >= 0 && b.y + b.height <= height && b.x >= 0 && b.x + b.width <= width, `${name} is on the first screen at ${width} x ${height}`);
+    }
+    // The lantern is there on every phone held upright, large enough to see, and no empty room above it.
+    if (height > 480) {
+      const [scene, head, words] = await Promise.all(['.scene svg', '.home header', '.home h2'].map((one) => page.locator(one).first().boundingBox()));
+      assert.ok(scene.height >= 110 && scene.y - (head.y + head.height) < 40 && words.y - (scene.y + scene.height) < 40, `the lantern fills the room above the words at ${width} x ${height}`);
     }
     const middles = await page.locator('.home header svg, .home nav a:visible').evaluateAll((all) => all.map((e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; }));
     assert.ok(middles.length > 1 && Math.max(...middles) - Math.min(...middles) < 4, `the menu is in one row with the name at ${width}`);

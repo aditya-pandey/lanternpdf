@@ -1,10 +1,10 @@
-// Takes the letters of the name out of the app's own font, at the weight of its headings, and writes them to letters.json:
-// woff2_decompress a copy of ../src/ui/figtree.woff2, then: swift source/letters.swift <the .ttf> > source/letters.json
+// Takes the letters of the name out of the app's own font, at the weight of its headline, and writes them to letters.json:
+// woff2_decompress a copy of ../src/ui/bricolage.woff2, then: swift source/letters.swift <the .ttf> > source/letters.json
 import CoreText
 import Foundation
 
 let font = CTFontManagerCreateFontDescriptorsFromURL(URL(fileURLWithPath: CommandLine.arguments[1]) as CFURL) as! [CTFontDescriptor]
-let heavy = CTFontDescriptorCreateCopyWithAttributes(font[0], [kCTFontVariationAttribute: [0x77676874: 600]] as CFDictionary)  // 'wght'
+let heavy = CTFontDescriptorCreateCopyWithAttributes(font[0], [kCTFontVariationAttribute: [0x77676874: 700]] as CFDictionary)  // 'wght'
 let face = CTFontCreateWithFontDescriptor(heavy, 1000, nil)
 let scale = 148 / CTFontGetCapHeight(face)          // capitals 148 high, as shapes.py wants them
 let tight = -0.012 * 1000.0

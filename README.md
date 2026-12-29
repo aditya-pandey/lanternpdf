@@ -123,7 +123,7 @@ How the code is put together, and the rules it keeps, is in [CLAUDE.md](CLAUDE.m
 
 ## Built with
 
-[PDFium](https://pdfium.googlesource.com/pdfium/) through [EmbedPDF](https://www.embedpdf.com), [pdf-lib](https://github.com/cantoo-scribe/pdf-lib), [Svelte](https://svelte.dev) and [Tauri](https://tauri.app). The letters are Figtree, under the SIL Open Font License (`src/ui/figtree.LICENSE.txt`).
+[PDFium](https://pdfium.googlesource.com/pdfium/) through [EmbedPDF](https://www.embedpdf.com), [pdf-lib](https://github.com/cantoo-scribe/pdf-lib), [Svelte](https://svelte.dev) and [Tauri](https://tauri.app). The letters are Bricolage Grotesque, under the SIL Open Font License (`src/ui/bricolage.LICENSE.txt`).
 
 ## Licence
 

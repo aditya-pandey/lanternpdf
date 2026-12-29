@@ -6,6 +6,7 @@
   import type { Desk } from './desk.svelte.ts';
   import Icon from './Icon.svelte';
   import Logo from './Logo.svelte';
+  import Scene from './Scene.svelte';
 
   let { desk }: { desk: Desk } = $props();
 
@@ -90,18 +91,6 @@
 <svelte:document onvisibilitychange={seen} />
 
 <main class={['home on-violet', { again }]} tabindex="-1" out:liftOff>
-  {#if !again}<svg class="lantern" viewBox="35 12 186 230" aria-hidden="true">
-    <path fill="#FFFFFF" d="M102 49 V38 A26 26 0 0 1 154 38 V49 H139 V38 A11 11 0 0 0 117 38 V49 Z" />
-    <path fill="#FFC91F" d="M169.88 62.88 A1.24 1.24 0 0 1 169 65 L87 65 A1.24 1.24 0 0 1 86.12 62.88 L102 47 L154 47 Z" />
-    <path class="left" fill="#FFC91F" d="M72.88 76.12 A1.24 1.24 0 0 1 75 77 L75 189 A1.24 1.24 0 0 1 72.88 189.88 L37.12 154.12 A7.24 7.24 0 0 1 35 149 L35 117 A7.24 7.24 0 0 1 37.12 111.88 Z" />
-    <path class="right" fill="#FF8A1F" d="M181 77 A1.24 1.24 0 0 1 183.12 76.12 L218.88 111.88 A7.24 7.24 0 0 1 221 117 L221 149 A7.24 7.24 0 0 1 218.88 154.12 L183.12 189.88 A1.24 1.24 0 0 1 181 189 Z" />
-    <path fill="#FFFFFF" d="M84 77 A3 3 0 0 1 87 74 L123 74 A3 3 0 0 1 126 77 L126 117 A3 3 0 0 0 129 120 L169 120 A3 3 0 0 1 172 123 L172 151 A7.24 7.24 0 0 1 169.88 156.12 L136.12 189.88 A7.24 7.24 0 0 1 131 192 L87 192 A3 3 0 0 1 84 189 Z" />
-    <path fill="#FFC91F" d="M134 77 A1.24 1.24 0 0 1 136.12 76.12 L169.88 109.88 A1.24 1.24 0 0 1 169 112 L137 112 A3 3 0 0 1 134 109 Z" />
-    <path fill="#FF8A1F" d="M86.12 203.12 A1.24 1.24 0 0 1 87 201 L169 201 A1.24 1.24 0 0 1 169.88 203.12 L156.12 216.88 A7.24 7.24 0 0 1 151 219 L105 219 A7.24 7.24 0 0 1 99.88 216.88 Z" />
-    <path fill="#FFC91F" d="M102 231 A3 3 0 0 1 105 228 L151 228 A3 3 0 0 1 154 231 L154 239 A3 3 0 0 1 151 242 L105 242 A3 3 0 0 1 102 239 Z" />
-    <path class="window" fill="none" d="M93 83H117V129H163V150.27L130.27 183H93Z" />
-  </svg>{/if}
-
   <header>
     <h1><span class="spoken">Lantern PDF</span><Logo tile={again} /></h1>
     {#if apps.length || DEV_SITE || ours === false}<nav aria-label="More">
@@ -112,6 +101,7 @@
   </header>
 
   <div class="words">
+    {#if !again}<div class="scene"><Scene /></div>{/if}
     <h2>Everything your<br /> PDFs need.</h2>
     {#if desk.problems.length}
       <div class="about problems" role="alert">
@@ -267,6 +257,21 @@
     </section>
   {/if}
 
+  {#if DEV_SITE}
+    <section class="build" aria-labelledby="build">
+      <svg viewBox="-4 -16 112 138" aria-hidden="true">
+        <path class="paper" d={SHEET} />
+        <path class="light" d={FOLD} />
+        <path class="code" d="M34 50 16 68 34 86M52 50 70 68 52 86" />
+      </svg>
+      <div>
+        <h3 id="build">Make PDFs from your own code</h3>
+        <p>Lantern PDF SDK turns HTML and Word into PDFs, fills forms and signs, from Node, .NET, Python and Java.</p>
+        <a href={DEV_SITE} target="_blank" rel="noopener" onclick={follow}>See it for developers</a>
+      </div>
+    </section>
+  {/if}
+
   <footer>
     <span>Lantern PDF is free and open source.</span>
     {#if DEV_SITE}<a href={DEV_SITE} target="_blank" rel="noopener" onclick={follow}>Lantern PDF SDK for developers</a>{/if}
@@ -289,42 +294,47 @@
     color: var(--on-violet);
     transform-origin: 0 100%;
   }
-  /* The lantern of the logo, where the words leave room for it. */
-  .lantern {
+  /* The lantern of the logo, beside the words where there is room. */
+  .scene {
     position: absolute;
-    grid-area: 2 / 1 / 3 / 2;
-    align-self: center;
-    right: clamp(40px, 8.5vw, 150px);
-    height: min(100% - 24px, 34vw, 420px);
-    pointer-events: none;
-    animation: lit 420ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+    top: 50%;
+    right: clamp(12px, 4.5vw, 90px);
+    height: min(100% - 20px, 37vw, 580px);
+    aspect-ratio: 46 / 40;
+    transform: translateY(-50%);
   }
-  /* Its sides unfold from the page. */
-  .left,
-  .right {
-    transform-box: fill-box;
-    transform-origin: 100% 50%;
-    animation: unfold 480ms 160ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  .scene > :global(svg) {
+    width: 100%;
+    height: 100%;
   }
-  .right {
-    transform-origin: 0 50%;
-  }
-  /* On a narrow screen it hangs above the words. */
-  @media (max-width: 1060px) {
-    .lantern {
-      align-self: start;
-      right: auto;
-      left: calc(var(--side) - 6px);
-      height: calc(100dvh - 560px);
-      max-height: 230px;
-      margin-top: 28px;
+  /* On a narrow screen it hangs above them, and takes the height that they leave. */
+  @media (max-width: 1060px) and (min-height: 481px) {
+    .scene {
+      position: static;
+      flex: 1 1 0;
+      min-height: 120px;
+      max-height: 460px;
+      aspect-ratio: auto;
+      margin: 0 0 18px;
+      transform: none;
     }
     .home:not(.again) .words {
       justify-content: flex-end;
     }
   }
-  @media (max-width: 1060px) and (max-height: 690px), (max-height: 480px) {
-    .lantern {
+  @media (max-width: 620px) and (max-height: 480px) {
+    .scene {
+      display: none;
+    }
+  }
+  /* Beside the lantern the hint has a line of its own. */
+  @media (min-width: 1061px) {
+    .home:not(.again) .or {
+      flex-basis: 100%;
+    }
+  }
+  @media (max-width: 960px) and (max-height: 480px) {
+    .home:not(.again) .or {
       display: none;
     }
   }
@@ -377,6 +387,11 @@
       font-size: 16px;
     }
   }
+  @media (max-width: 389px) {
+    h1 :global(.word) {
+      height: 17px;
+    }
+  }
   @media (max-width: 359px) {
     nav a + a {
       display: none;
@@ -393,6 +408,7 @@
   }
   /* The first screen is the headline. The heading below it looks in, so that people see there is more. */
   .words {
+    position: relative;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -400,9 +416,9 @@
     padding: 12px 32px clamp(10px, 3vh, 28px) var(--side);
   }
   h2 {
-    font-size: clamp(40px, min(7.3vw, 14vh), 112px);
+    font-size: clamp(40px, min(6.5vw, 14vh), 108px);
     line-height: 0.98;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.028em;
     text-wrap: balance;
   }
@@ -680,6 +696,54 @@
     color: #14181b;
     text-decoration: none;
   }
+  .build {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    margin: 0 var(--side) 72px;
+    padding: clamp(22px, 3vw, 36px);
+    background: var(--violet-deep);
+    border-radius: var(--corner-l);
+  }
+  .build svg {
+    flex: none;
+    width: 92px;
+  }
+  @media (max-width: 480px) {
+    .build {
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 48px;
+    }
+    .build svg {
+      width: 76px;
+      margin-left: -4px;
+    }
+  }
+  .build h3 {
+    padding: 0;
+    font-size: 24px;
+    line-height: 1.2;
+  }
+  .build p {
+    max-width: 38em;
+    margin: 6px 0 0;
+    color: var(--on-violet-soft);
+    font-size: 17px;
+    text-wrap: pretty;
+  }
+  .build a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 6px;
+    font-weight: 600;
+  }
+  .code {
+    fill: none;
+    stroke: var(--violet);
+    stroke-width: 9;
+  }
   ul {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
@@ -764,20 +828,6 @@
     text-decoration-thickness: 2px;
   }
 
-  @keyframes lit {
-    from { opacity: 0; }
-  }
-  @keyframes unfold {
-    from { transform: scaleX(0); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .lantern,
-    .left,
-    .right {
-      animation: none;
-    }
-  }
-
   /* Both buttons side by side, or a small phone has to scroll. */
   @media (max-width: 480px) {
     .go {
@@ -811,7 +861,7 @@
       padding-bottom: 12px;
     }
     h2 {
-      font-size: clamp(36px, min(13.6vw, 10vh), 76px);
+      font-size: clamp(32px, min(12.4vw, 10vh), 76px);
     }
     .open-again {
       margin: 4px 12px 0;
@@ -869,16 +919,6 @@
     /* Paper is white in every scheme. */
     .figure {
       fill: #000;
-    }
-    /* In one colour, as the logo is where there is no other. */
-    .lantern path {
-      fill: var(--ink);
-    }
-  }
-  /* On a white ground the page is an outline, or it would be the darkest thing there. */
-  @media (forced-colors: active) and (prefers-color-scheme: light) {
-    .lantern .window {
-      fill: var(--violet);
     }
   }
 </style>

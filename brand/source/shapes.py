@@ -66,7 +66,7 @@ TILE = 'M58 0 H198 C236 0 256 20 256 58 V198 C256 236 236 256 198 256 H58 C20 25
 SQUARE = 'M0 0 H256 V256 H0 Z'
 
 
-# --- The name, in the same letters as the app: Figtree at the weight of its headings. `letters.swift` takes them out of the
+# --- The name, in the same letters as the app: Bricolage Grotesque at the weight of its headline. `letters.swift` takes them out of the
 # font. Capitals 148 high. The left edge is 0, the line it stands on is 0. Round letters reach OVER below that line. ---
 C, OVER = 148, 3
 LETTERS = json.loads((pathlib.Path(__file__).parent / 'letters.json').read_text())

@@ -1,6 +1,6 @@
 This folder is the web page of Lantern PDF SDK, a commercial product.
 
 It is not part of Lantern PDF, the app, and the MIT licence of this repository does not cover it. All rights reserved.
-The font has its own licence, in figtree.LICENSE.txt.
+The font has its own licence, in bricolage.LICENSE.txt.
 
 The files are made elsewhere and copied here whole. Do not change them by hand.

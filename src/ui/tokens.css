@@ -1,9 +1,9 @@
 @font-face {
-  font-family: 'Figtree';
-  src: url('./figtree.woff2') format('woff2');
+  font-family: 'Bricolage Grotesque';
+  src: url('./bricolage.woff2') format('woff2');
   font-weight: 400 700;
   /* Its letters are wide. So sized, labels keep their room on small phones. */
-  size-adjust: 94%;
+  size-adjust: 90%;
   font-display: swap;
 }
 
@@ -70,7 +70,7 @@
   --corner-l: 20px;
   /* The angle of a page that is in the hand. */
   --tilt: 15deg;
-  font: 400 16px/1.4 'Figtree', system-ui, sans-serif;
+  font: 400 16px/1.4 'Bricolage Grotesque', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
