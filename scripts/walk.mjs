@@ -3,11 +3,11 @@
 // While fixing one part, name it: node scripts/walk.mjs desk rough
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { unzipSync } from 'fflate';
 import { chromium } from 'playwright-core';
-import { again, againTouch } from './walk-home.mjs';
+import { again, againTouch, developers, outside } from './walk-home.mjs';
 import { locked, reads, readsBusy, readsRough, readsTouch } from './walk-reads.mjs';
 import { scan, scanRough, scanTouch } from './walk-scan.mjs';
 
@@ -1846,7 +1846,7 @@ async function homeTouch({ context, page, problems }) {
     }
     const middles = await page.locator('.home header svg, .home nav a:visible').evaluateAll((all) => all.map((e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; }));
     assert.ok(middles.length > 1 && Math.max(...middles) - Math.min(...middles) < 4, `the menu is in one row with the name at ${width}`);
-    assert.ok(await page.locator('.home a:visible[href="https://dev.example"]').count(), `developers find their way at ${width}`);
+    assert.ok(await page.locator('.home a:visible').filter({ hasText: 'evelopers' }).count(), `developers find their way at ${width}`);
     for (const link of await page.locator('.home a:visible').all()) {
       await link.scrollIntoViewIfNeeded();
       const b = await link.boundingBox();
@@ -2097,6 +2097,11 @@ try {
   const only = process.argv.slice(2);
   const walks = [[home, wide], [homeTouch, phone], [again, wide], [againTouch, phone], [arrive, wide], [heed, wide], [heedTouch, phone], [desk, { viewport: { width: 1280, height: 1000 } }], [touch, phone], [rough, wide], [kept, wide], [careful, wide], [far, phone], [calm, wide], [heard, wide], [steady, wide], [plain, phone], [loupe, wide], [loupeTouch, phone], [boxes, wide], [boxesTouch, phone], [photo, wide], [sizes, wide], [sizesTouch, phone], [halves, wide], [sure, wide], [reads, wide], [readsRough, wide], [readsBusy, wide], [readsTouch, phone], [locked, wide], [scan, wide], [scanRough, wide], [scanTouch, phone], [big, wide]];
   const tools = { out, choose, step, said, active, settled, order, cell, exported, alert };
+  // These need the web, so they go before the server does.
+  if (!only.length || only.includes('outside'))
+    await outside(browsers[0], `http://localhost:${port}/`, tools).catch((e) => { failed = true; done.push(`FAIL outside: ${e.stack.split('\n').slice(0, 12).join('\n     ')}`); });
+  if (existsSync('dist/developers') && (!only.length || only.includes('developers')))
+    await developers(await open(wide), tools).catch((e) => { failed = true; done.push(`FAIL developers: ${e.stack.split('\n').slice(0, 12).join('\n     ')}`); });
   const chosen = await Promise.all(walks.filter(([walk]) => !only.length || only.includes(walk.name)).map(async ([walk, options]) => ({ walk, tab: await open(options) })));
   stop();
   for (const { tab } of chosen) {

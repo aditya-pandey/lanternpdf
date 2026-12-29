@@ -27,6 +27,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(Response.error());
     return;
   }
+  // The site for programmers is no part of the app. It comes from the web.
+  if (/^\/developers(\/|$)/.test(url.pathname)) return;
   const key = request.mode === 'navigate' ? '/' : url.pathname;
   event.respondWith(caches.open(CACHE).then((cache) => cache.match(key)).then((hit) => hit ?? fetch(request)));
 });

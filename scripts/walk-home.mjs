@@ -1,5 +1,6 @@
 // The way home, and the files that wait there. Run by `walk.mjs`.
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 
 const samples = 'fixtures/out/samples';
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -158,4 +159,88 @@ export async function againTouch({ context, page, problems }, { step, out }) {
   step('on a phone every button of the way home fits, down to 320 wide');
   assert.deepEqual(problems, []);
   await context.close();
+}
+
+/** The site for programmers beside the app, also for somebody whose browser already keeps the app. */
+export async function developers({ context, page, problems }, { step }) {
+  page.setDefaultTimeout(8000);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  assert.ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'the app is kept by the browser');
+  const [site] = await Promise.all([context.waitForEvent('page'), page.locator('.home nav').getByRole('link', { name: 'Developers' }).click()]);
+  const wrong = [];
+  site.on('pageerror', (e) => wrong.push(e.message));
+  site.on('console', (m) => m.type() === 'error' && wrong.push(m.text().slice(0, 200)));
+  await site.waitForURL(/\/developers\/$/);
+  await site.getByRole('heading', { level: 1 }).waitFor();
+  assert.match(await site.title(), /Lantern PDF SDK/);
+  // Every page, from link to link, as a person could go.
+  const start = site.url();
+  const { pages, gone, files } = await site.evaluate(async (start) => {
+    const [todo, seen, files, gone] = [[start], new Set([start]), new Set(), []];
+    for (let at; (at = todo.shift()); ) {
+      const answer = await fetch(at);
+      const text = await answer.text();
+      if (!answer.ok || !/Lantern PDF SDK/.test(text)) { gone.push(at); continue; }
+      for (const one of new DOMParser().parseFromString(text, 'text/html').querySelectorAll('[href], [src]')) {
+        const to = new URL(one.getAttribute('href') ?? one.getAttribute('src'), at);
+        to.hash = '';
+        if (to.origin !== location.origin) continue;
+        if (!to.href.startsWith(start)) { gone.push(`${at} leads out to ${to}`); continue; }
+        if (!/(\.html|\/)$/.test(to.pathname)) files.add(to.href);
+        else if (!seen.has(to.href)) seen.add(to.href), todo.push(to.href);
+      }
+    }
+    // A server that knows no such file may answer with the app.
+    for (const file of files) { const answer = await fetch(file); if (!answer.ok || /text\/html/.test(answer.headers.get('content-type') ?? '')) gone.push(file); }
+    return { pages: seen.size, gone, files: files.size };
+  }, start);
+  assert.deepEqual(gone, [], 'links that lead nowhere');
+  assert.ok(pages > 30, `${pages} pages`);
+  await site.getByRole('button', { name: 'Search' }).click();
+  await site.keyboard.type('watermark');
+  await site.locator('dialog a').first().click();
+  await site.waitForURL(/\/developers\/docs\//);
+  await site.setViewportSize({ width: 360, height: 740 });
+  assert.ok((await site.evaluate(() => document.documentElement.scrollWidth)) <= 360, 'nothing is wider than a phone');
+  assert.deepEqual(wrong, []);
+  step(`the site for programmers opens from the menu: ${pages} pages and ${files} files, all there, and the search finds its way`);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** Links lead out, and nothing else does. Another port stands for the rest of the web. */
+export async function outside(browser, home, { step }) {
+  const heard = [];
+  const other = createServer((q, r) => { heard.push(`${q.method} ${q.url}`); r.writeHead(200, { 'content-type': 'text/html', 'access-control-allow-origin': '*' }); r.end('<title>Elsewhere</title>'); });
+  await new Promise((done) => other.listen(0, '127.0.0.1', done));
+  const there = `http://127.0.0.1:${other.address().port}`;
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.goto(home);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await atHome(page);
+    const [tab] = await Promise.all([context.waitForEvent('page'), page.evaluate((to) => { const a = document.createElement('a'); Object.assign(a, { href: `${to}/link`, target: '_blank', rel: 'noopener noreferrer' }); a.click(); }, there)]);
+    await tab.waitForURL(`${there}/link`, { timeout: 5000 });
+    assert.equal(await tab.title(), 'Elsewhere');
+    const sent = await page.evaluate(async (to) => {
+      const out = [];
+      await fetch(`${to}/fetch`, { method: 'POST', body: 'x', mode: 'no-cors' }).then(() => out.push('fetch'), () => {});
+      await new Promise((r) => { const x = new XMLHttpRequest(); x.onload = () => (out.push('xhr'), r()); x.onerror = r; try { x.open('POST', `${to}/xhr`); x.send('x'); } catch { r(); } });
+      await new Promise((r) => { const i = new Image(); i.onload = i.onerror = r; i.src = `${to}/picture`; });
+      try { navigator.sendBeacon(`${to}/beacon`, 'x'); } catch { /* refused */ }
+      const form = Object.assign(document.createElement('form'), { action: `${to}/form`, method: 'post', target: '_blank' });
+      document.body.append(form); form.submit(); form.remove();
+      await new Promise((r) => setTimeout(r, 500));
+      return out;
+    }, there);
+    assert.deepEqual(sent, []);
+    assert.deepEqual(heard.filter((one) => !/^GET \/(link|favicon\.ico)$/.test(one)), [], 'what reached the other site');
+    step('a link leads out of the app, and nothing can be sent anywhere');
+  } finally {
+    await context.close();
+    other.close();
+  }
 }

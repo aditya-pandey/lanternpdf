@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -11,15 +11,18 @@ const POLICY =
   "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; " +
   "img-src 'self' blob: data:; style-src 'self'; font-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'";
 
+/** No `Connection-Allowlist` here: Chrome then also stops every link that leads out, those in PDFs and the downloads too. The policy above keeps files in. */
 const HEADERS = {
   'Content-Security-Policy': `${POLICY}; frame-ancestors 'none'`,
-  'Connection-Allowlist': '(response-origin)',
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
 };
 
 /** Where the web app lives. Chat apps want full addresses. Netlify names the main address of the site, also when it gets its own domain. */
 const SITE = (process.env.NETLIFY && process.env.URL ? process.env.URL.replace(/^http:/, 'https:') : 'https://lanternpdf.netlify.app').replace(/\/$/, '');
+
+/** The site of Lantern PDF SDK. It goes online beside the web app, and into no other build. Made in the project of the SDK, see developers/LICENSE.txt. */
+const DEVELOPERS = existsSync('developers/index.html');
 
 /** What people see when somebody shares the link. */
 const SHARED = {
@@ -45,6 +48,9 @@ function offline(): Plugin {
         'og:image': `${SITE}/${SHARED.picture}`, 'og:image:type': 'image/png', 'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': SHARED.shows,
       }).map(([property, content]) => ({ tag: 'meta', attrs: { property, content }, injectTo: 'head' as const })),
     ],
+    writeBundle: ({ dir }) => {
+      if (DEVELOPERS) cpSync('developers', `${dir}/developers`, { recursive: true });
+    },
     generateBundle: {
       order: 'post',
       handler(_options, bundle) {
@@ -76,9 +82,11 @@ function offline(): Plugin {
 
 export default defineConfig({
   plugins: [svelte(), ...(native ? [] : [offline()])],
-  define: { __NATIVE__: JSON.stringify(native), __ANDROID__: JSON.stringify(android) },
+  define: { __NATIVE__: JSON.stringify(native), __ANDROID__: JSON.stringify(android), __DEVELOPERS__: JSON.stringify(DEVELOPERS ? `${native ? SITE : ''}/developers/` : '') },
   build: { outDir: android ? 'dist-android' : 'dist', target: ['safari16.4', 'chrome111', 'firefox115'], assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   worker: { format: 'es' },
+  // Without this it also looks through developers/ and old builds.
+  optimizeDeps: { entries: ['index.html'] },
   server: { port: 5183, strictPort: true },
   preview: { headers: HEADERS },
   test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000 },
