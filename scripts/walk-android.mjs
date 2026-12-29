@@ -47,6 +47,8 @@ async function fresh() {
   await open();
 }
 const press = (name) => page.getByRole('button', { name, exact: typeof name === 'string' }).first().click();
+/** On a phone it is in the menu of the reader. */
+const arrange = async () => { await press('More'); await page.locator('.reader .arrange').click(); };
 const order = () => page.evaluate(() => [...document.querySelectorAll('.cell .label')].map((e) => e.textContent.replace(/\s/g, '')).join(' '));
 const ours = () => phone.front().startsWith(`${app}/`);
 const problems = () => page.evaluate(() => [...document.querySelectorAll('.problems p')].map((p) => p.textContent));
@@ -196,7 +198,7 @@ const parts = {
     await fresh();
     hand('LPwalk%20bill.pdf');
     await page.waitForSelector('.reader .leaf.drawn');
-    await press('Arrange');
+    await arrange();
     await page.waitForSelector('[data-page]');
     const exported = async (name) => { await press(name); await page.getByRole('button', { name: 'Share' }).waitFor(); };
     await check('an export waits for a choice, and is saved whole', async () => {
@@ -412,7 +414,7 @@ const parts = {
       await sleep(500);
       hand('LPwalk%20bill.pdf');
       await page.waitForSelector('.reader .leaf.drawn');
-      await press('Arrange');
+      await arrange();
       await press('Export PDF');
       await press('Save');
       await phone.tap(/^save$/i);
@@ -548,7 +550,7 @@ const parts = {
     hand('LPwalk%20bill.pdf');
     await page.waitForSelector('.reader .leaf.drawn');
     await check('back puts down one thing after the other, and then the app', async () => {
-      await press('Arrange');
+      await arrange();
       await page.waitForSelector('[data-page]');
       const steps = [
         ['a lifted page', () => page.locator('[data-page]').first().click(), () => page.locator('[data-page][aria-pressed=true]').count()],
@@ -650,7 +652,7 @@ const parts = {
       same([await order(), await problems()], ['', []], 'table and faults');
     });
     await check('a page that stops twice starts without the last change', async () => {
-      await press('Arrange');
+      await arrange();
       await page.waitForSelector('[data-page]');
       await page.locator('[data-page]').first().click();
       await press('Remove');

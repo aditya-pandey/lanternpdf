@@ -79,12 +79,19 @@
   const SHEET = 'M0 0H58V28H86V120H0Z';
   const FOLD = 'M63 0 86 23H63Z';
 
-  /** The whole screen is picked up like a page, and the table is under it. */
-  const liftOff = (_: Element) => ({
-    duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 460,
-    easing: cubicIn,
-    css: (_t: number, gone: number) => `transform: translate(${gone * 34}vw, calc(${gone * -100}vh - ${gone * 19}vw)) rotate(${gone * 15}deg)`,
-  });
+  /** The whole screen is picked up like a page, and the table is under it. A file to read grows over it instead, so there it stays where it is until it is covered. */
+  const liftOff = (node: HTMLElement) => {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (desk.book) {
+      node.style.zIndex = '2';
+      return { duration: still ? 0 : 280 };
+    }
+    return {
+      duration: still ? 0 : 460,
+      easing: cubicIn,
+      css: (_t: number, gone: number) => `transform: translate(${gone * 34}vw, calc(${gone * -100}vh - ${gone * 19}vw)) rotate(${gone * 15}deg)`,
+    };
+  };
 </script>
 
 <svelte:window onfocus={seen} />
@@ -144,7 +151,7 @@
         <div class="recent" role="list" aria-labelledby="recent">
           {#each listed as one (one.print)}
             <div role="listitem">
-              <button class="file" title={one.name} onclick={() => desk.openRecent(one)}>
+              <button class="file" title={one.name} onclick={(event) => desk.openRecent(one, event.currentTarget.getBoundingClientRect())}>
                 <span class="name">{one.name}</span>
                 <span class="more">{dayOf(one.at)}, {count(one.pages, 'page')}</span>
               </button>
@@ -288,6 +295,8 @@
     z-index: 4;
     display: grid;
     grid-template-rows: repeat(4, max-content);
+    /* Never wider than the window, however long the name of a file is. */
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     overflow: hidden auto;
     background: var(--violet);

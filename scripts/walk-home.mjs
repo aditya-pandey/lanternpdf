@@ -30,10 +30,10 @@ export async function again({ context, page, problems }, { step, out }) {
   assert.equal(await page.locator('.table-below').count(), 0);
   step('from reading, Home leads home, and the file is listed there');
 
-  // The logo does the same, over a file and over the table.
+  // The logo does the same over the table.
   await page.locator('.file', { hasText: 'Harbour guide' }).click();
   await reads(page, 'Harbour guide');
-  await page.locator('.reader .logo-way').click();
+  await way(page).click();
   await atHome(page);
 
   // Several files lie on the table, and each of them is listed.
@@ -71,8 +71,9 @@ export async function again({ context, page, problems }, { step, out }) {
   assert.match(await page.locator('.table-below').textContent(), /10 pages/);
   await pick(page, ['Site plans.pdf']);
   await reads(page, 'Site plans');
-  await page.locator('.reader').getByRole('button', { name: 'Arrange', exact: true }).click();
+  await page.locator('.reader .arrange').click();
   await page.locator('.reader').waitFor({ state: 'detached' });
+  await page.waitForTimeout(400);
   assert.equal(await page.locator('.home').count(), 0, 'Arrange shows the table and not the home screen');
   assert.equal(await pages(page), 13);
   step('a recent file opens with one press, and Arrange adds it to the table');
@@ -146,6 +147,10 @@ export async function againTouch({ context, page, problems }, { step, out }) {
   await way(page).tap();
   await atHome(page);
   await fits('at home', '.open-again');
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.locator('.recent .name').first().evaluate((name) => (name.textContent = 'Minutes of the yearly meeting of the harbour committee, final.pdf'));
+  assert.ok((await page.locator('.home').evaluate((home) => home.scrollWidth)) <= 360, 'a long name makes the page no wider than the phone');
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${out}/home-again-phone.png` });
   // The abilities are still there, further down.
   const can = page.getByRole('list', { name: 'What it does' });

@@ -12,12 +12,20 @@ Two modes for the same file. **Read** is one smooth scroll through the pages. **
 - Search over the whole file, each match marked, "3 of 12", next and previous. Capitals, accents, line breaks and hyphens at the end of a line do not matter.
 - Contents: the file's own chapters, or small pictures of the pages.
 - Select and copy text. Links inside the file jump, web and mail links open in the browser. No other kind of link works.
+- The pages have the screen. One bar (Home, the file's name, Search, Share, More) and one pill (the page number) lie over them, slide away while somebody reads on, and come back on scrolling up, a tap, or the mouse at the upper edge. More holds Download, Print, Dark pages, Full screen and the zoom; on phones also Arrange.
+- The name of the file opens the last files, to go from one to the next. Each opens where it was left.
+- A handle at the edge runs through the file and shows a small picture of the page it is at (`Slider.svelte`). It stands in for the browser's own scroll bar.
+- Chosen words get a small menu beside them (`Chosen.svelte`): Copy, Highlight, Note, Find, Share.
+- Highlights in four colours, with notes (`src/core/marker.ts`). They are kept on this device by the number of the file, and never with its name. The file itself is not changed: Download, Share, Print and Arrange take a copy with the marks written in as real PDF highlights. In such a copy a signature no longer counts, and the app says so.
+- Share uses the device's own share sheet (`src/host/send.ts`). Where there is none, Download stands in its place.
+- Print draws every page as a picture (`src/ui/print.ts`), so paper shows marks, turns and black boxes. Android is given the PDF itself (`Printing.java`), so locked files and the table cannot be printed there.
+- A file grows out of the place where it was pressed, another one slides in, two taps glide closer. All of it is under 300 ms, never delays a press, and is off with reduced motion.
 - Fit to width, zoom, go to a page, and back to where you jumped from.
 - Dark pages. Photos keep their colours.
 - Your place comes back when the same file is opened again. The place is kept with a number made from the file, not with its name.
 - Locked PDFs open with their password, for reading only. The password is not kept.
 
-**Not here:** highlights, notes, printing, two pages side by side. Scans have no text to search or copy, and the app says so. Text on a layer that is switched off can still be found and copied, though it is not seen.
+**Not here:** two pages side by side. Scans have no text to search or copy, and the app says so. Text on a layer that is switched off can still be found and copied, though it is not seen.
 
 ## Why this way
 PDFium draws and reads the text already (11 ms for a typical sharp page). PDF.js would add a second engine that could show a page differently from the export. The browser's own viewer cannot be styled, is missing in the Mac app's window, and differs everywhere.
@@ -33,7 +41,7 @@ PDFium draws and reads the text already (11 ms for a typical sharp page). PDF.js
 | `src/core/places.ts` | where reading stopped, on this device |
 | `src/ui/reading.ts` | the arithmetic of the scroll, selection and chapters, pure |
 | `src/ui/book.svelte.ts` | what is being read, search, words of pages |
-| `src/ui/Reader.svelte`, `Leaf.svelte`, `Contents.svelte`, `Find.svelte`, `Password.svelte`, `Switch.svelte` | the screen |
+| `src/ui/Reader.svelte`, `Leaf.svelte`, `Contents.svelte`, `Find.svelte`, `Password.svelte`, `Files.svelte`, `Slider.svelte`, `Chosen.svelte` | the screen |
 | `src/host/*`, `src-tauri/src/main.rs` | `openLink`, only http, https and mailto |
 
 ## Review focus

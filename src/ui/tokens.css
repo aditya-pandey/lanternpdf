@@ -50,6 +50,11 @@
   --violet-ring: #5b17f2;
   /* Found and chosen words are marked on paper, also in high contrast: there a mark in the colour of ink would look like a black-out. */
   --marker: #ffc91f;
+  /* What people mark while reading. The same colours are written into the PDF (`core/marker.ts`). */
+  --mark-yellow: #ffd633;
+  --mark-green: #8ce28c;
+  --mark-pink: #ffa8cd;
+  --mark-blue: #96cdff;
   --held: #cdb8ff;
   --held-night: #5a35b8;
   /* The paper of a dark page, as `night.ts` draws it. */
@@ -179,6 +184,39 @@
 
 * {
   box-sizing: border-box;
+}
+/* The sheets that `print.ts` lays ready. On the screen nobody sees them. */
+.sheets {
+  display: none;
+}
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  body > :not(.sheets) {
+    display: none !important;
+  }
+  .sheets {
+    display: block;
+  }
+  .sheets img {
+    display: block;
+    width: 100%;
+    height: 99.5vh;
+    object-fit: contain;
+    break-inside: avoid;
+    break-after: page;
+  }
+  /* WebKit measures vh by the window and not by the paper. There the height follows from the width, see `print.ts`. */
+  .sheets.by-width img {
+    height: auto;
+  }
+  .sheets img:last-child {
+    break-after: auto;
+  }
 }
 html,
 body,

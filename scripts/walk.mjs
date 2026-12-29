@@ -8,6 +8,7 @@ import { inflateSync } from 'node:zlib';
 import { unzipSync } from 'fflate';
 import { chromium } from 'playwright-core';
 import { again, againTouch, developers, outside } from './walk-home.mjs';
+import { readerTools, readerToolsTouch } from './walk-reader.mjs';
 import { locked, reads, readsBusy, readsRough, readsTouch } from './walk-reads.mjs';
 import { scan, scanRough, scanTouch } from './walk-scan.mjs';
 
@@ -61,7 +62,9 @@ async function choose(page, button, names) {
 }
 /** A single PDF opens to be read. These walks want it on the table. */
 async function arranged(page) {
-  await page.locator('.reader').getByRole('button', { name: 'Arrange', exact: true }).click();
+  // On a phone it is in the menu.
+  if (!(await page.locator('.reader .arrange').count())) await page.locator('.reader').getByRole('button', { name: 'More', exact: true }).click();
+  await page.locator('.reader .arrange').click();
   await page.locator('.reader').waitFor({ state: 'detached' });
 }
 /** Presses the bar beside the name, where no button is. */
@@ -2118,7 +2121,7 @@ try {
   const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 };
   const wide = { viewport: { width: 1280, height: 900 } };
   const only = process.argv.slice(2);
-  const walks = [[home, wide], [homeTouch, phone], [again, wide], [againTouch, phone], [arrive, wide], [heed, wide], [heedTouch, phone], [desk, { viewport: { width: 1280, height: 1000 } }], [touch, phone], [rough, wide], [kept, wide], [careful, wide], [far, phone], [calm, wide], [heard, wide], [steady, wide], [plain, phone], [loupe, wide], [loupeTouch, phone], [boxes, wide], [boxesTouch, phone], [photo, wide], [sizes, wide], [sizesTouch, phone], [halves, wide], [sure, wide], [reads, wide], [readsRough, wide], [readsBusy, wide], [readsTouch, phone], [locked, wide], [scan, wide], [scanRough, wide], [scanTouch, phone], [big, wide]];
+  const walks = [[home, wide], [homeTouch, phone], [again, wide], [againTouch, phone], [arrive, wide], [heed, wide], [heedTouch, phone], [desk, { viewport: { width: 1280, height: 1000 } }], [touch, phone], [rough, wide], [kept, wide], [careful, wide], [far, phone], [calm, wide], [heard, wide], [steady, wide], [plain, phone], [loupe, wide], [loupeTouch, phone], [boxes, wide], [boxesTouch, phone], [photo, wide], [sizes, wide], [sizesTouch, phone], [halves, wide], [sure, wide], [reads, wide], [readsRough, wide], [readsBusy, wide], [readsTouch, phone], [locked, wide], [readerTools, wide], [readerToolsTouch, phone], [scan, wide], [scanRough, wide], [scanTouch, phone], [big, wide]];
   const tools = { out, choose, step, said, active, settled, order, cell, exported, alert };
   // These need the web, so they go before the server does.
   if (!only.length || only.includes('outside'))

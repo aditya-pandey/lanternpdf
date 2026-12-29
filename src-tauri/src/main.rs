@@ -210,6 +210,12 @@ async fn open_link(url: String) -> Result<(), String> {
     link::open(&url)
 }
 
+/// The page has laid its sheets ready. The print window of the system shows them.
+#[tauri::command]
+async fn print_pages(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.print().map_err(|e| e.to_string())
+}
+
 /// Whether PDFs on this computer open here.
 #[tauri::command]
 async fn is_opener() -> bool {
@@ -325,7 +331,8 @@ fn main() {
         save_file,
         open_link,
         is_opener,
-        make_opener
+        make_opener,
+        print_pages
     ]);
     #[cfg(feature = "selftest")]
     let builder = builder.invoke_handler(tauri::generate_handler![
@@ -338,6 +345,7 @@ fn main() {
         open_link,
         is_opener,
         make_opener,
+        print_pages,
         selftest::selftest_inputs,
         selftest::selftest_probe_url,
         selftest::selftest_write,

@@ -50,6 +50,9 @@ const FULL_SAVE = 2;
 const ERROR_PASSWORD = 4;
 const FLATTEN_FAILED = 0;
 const WIDGET = 20;
+const HIGHLIGHT = 9;
+/** It is printed too. */
+const PRINTED = 4;
 /** A form drawn by a program inside the file, which only Adobe's software runs. The pages hold a stand-in. */
 const DRAWN_BY_ADOBE = 2;
 const [PATH, IMAGE, FORM] = [2, 3, 5];
@@ -804,6 +807,75 @@ export class PdfDocument {
         api.FPDFBitmap_Destroy(bitmap);
       }
     });
+  }
+
+  /** Lays marks over words, as other programs know them. Areas are told as the page is seen: x, y, width, height in points. */
+  mark(index: number, marks: { areas: [number, number, number, number][]; ink: [number, number, number]; note: string }[]): void {
+    const { api } = this.engine;
+    const { width, height } = this.size(index);
+    const far = 1_000_000;
+    this.withPage(index, (page) => {
+      const own = (x: number, y: number) =>
+        this.engine.withMemory(16, (p) => {
+          api.FPDF_DeviceToPage(page, 0, 0, far, far, 0, Math.round((x / width) * far), Math.round((y / height) * far), p, p + 8);
+          return [api.pdfium.getValue(p, 'double'), api.pdfium.getValue(p + 8, 'double')] as [number, number];
+        });
+      const before = api.FPDFPage_GetAnnotCount(page);
+      /** All of them or none. A half-written one would show in the open file and go into its next copy. */
+      const undo = (): void => {
+        while (api.FPDFPage_GetAnnotCount(page) > before && api.FPDFPage_RemoveAnnot(page, api.FPDFPage_GetAnnotCount(page) - 1));
+      };
+      for (const { areas, ink, note } of marks) {
+        const made = api.FPDFPage_CreateAnnot(page, HIGHLIGHT);
+        if (!made) {
+          undo();
+          throw new Error('A mark could not be written into the PDF.');
+        }
+        let whole = false;
+        try {
+          // Upper left, upper right, lower left, lower right, as the words are read.
+          const quads = areas.map(([x, y, w, h]) => [own(x, y), own(x + w, y), own(x, y + h), own(x + w, y + h)]);
+          const [across, up] = [0, 1].map((n) => quads.flat().map((point) => point[n as 0 | 1]));
+          const floats = (values: number[], use: (p: number) => boolean) =>
+            this.engine.withMemory(values.length * 4, (p) => {
+              values.forEach((value, i) => api.pdfium.setValue(p + i * 4, value, 'float'));
+              return use(p);
+            });
+          // Left, top, right, bottom.
+          let ok = floats([Math.min(...across!), Math.max(...up!), Math.max(...across!), Math.min(...up!)], (p) => api.FPDFAnnot_SetRect(made, p));
+          for (const quad of quads) ok = floats(quad.flat(), (p) => api.FPDFAnnot_AppendAttachmentPoints(made, p)) && ok;
+          ok = api.EPDFAnnot_SetColor(made, 0, ...ink) && ok;
+          ok = api.FPDFAnnot_SetFlags(made, PRINTED) && ok;
+          ok = this.engine.withMemory((note.length + 1) * 2, (p) => {
+            api.pdfium.stringToUTF16(note, p, (note.length + 1) * 2);
+            return api.FPDFAnnot_SetStringValue(made, 'Contents', p);
+          }) && ok;
+          if (!ok || !api.EPDFAnnot_GenerateAppearance(made)) throw new Error('A mark could not be written into the PDF.');
+          whole = true;
+        } finally {
+          api.FPDFPage_CloseAnnot(made);
+          if (!whole) undo();
+        }
+      }
+    });
+  }
+  /** Takes the last ones off again. */
+  unmark(index: number, count: number): void {
+    const { api } = this.engine;
+    this.withPage(index, (page) => {
+      for (let i = 0; i < count; i++) api.FPDFPage_RemoveAnnot(page, api.FPDFPage_GetAnnotCount(page) - 1);
+    });
+  }
+  /** What is written on the marks of a page. */
+  notes(index: number): string[] {
+    const { api } = this.engine;
+    const found: string[] = [];
+    this.withPage(index, (page) =>
+      this.eachNote(page, (note) => {
+        if (api.FPDFAnnot_GetSubtype(note) === HIGHLIGHT) found.unshift(new TextDecoder('utf-16le').decode(this.bytesOf((p, n) => api.FPDFAnnot_GetStringValue(note, 'Contents', p, n)).slice(0, -1)).replace(/\0/g, ''));
+      }),
+    );
+    return found;
   }
 
   /** Always a complete new file, never an update appended to an old one. */

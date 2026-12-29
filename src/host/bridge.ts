@@ -3,6 +3,8 @@ export interface Arrived {
   name: string;
   /** The bytes as they are now. Later changes to the file on disk must not reach the result. */
   read(): Promise<Blob>;
+  /** It is in the list of recent files already. */
+  known?: boolean;
   /** Why it cannot be added, when the host knows that already. */
   refused?: string;
   /** Taken for the scanner. The phone may have closed the app while its camera was open, and hands the photo over later. */
@@ -32,6 +34,14 @@ export interface HostBridge {
   saveAll(files: { name: string; file: Blob }[]): Promise<string | null>;
   /** Hands finished files to other apps. Left out where the machine has no such thing, or where saving comes first. */
   share?(files: { name: string; file: Blob }[]): Promise<void>;
+  /** Hands one file to another app, through the machine's own window for that. Has to be called right in the press of a button. Left out where there is none. */
+  send?(name: string, file: Blob): Promise<void>;
+  /** The same for words. */
+  sendWords?(words: string): Promise<void>;
+  /** Prints the pages that lie ready (`print.ts`). Left out where the window does that by itself. */
+  printPages?(): Promise<void>;
+  /** Prints a whole file. Where this is there, pages need not be made ready. */
+  printFile?(name: string, file: Blob): Promise<void>;
   /** The way back of a phone. `handle` closes what lies on top, and says whether there was anything. */
   onBack?(handle: () => boolean): void;
   /** The file in the reader, or null when it is closed. The table does not keep that one, so a phone that closes the app has to. */

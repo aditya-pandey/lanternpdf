@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -101,7 +102,7 @@ public final class Lent extends ContentProvider {
     public String getType(Uri uri) {
         File file = find(getContext(), uri);
         if (file == null) return null;
-        return file.getName().endsWith(".pdf") ? "application/pdf" : "image/jpeg";
+        return file.getName().toLowerCase(Locale.ROOT).endsWith(".pdf") ? "application/pdf" : "image/jpeg";
     }
 
     @Override

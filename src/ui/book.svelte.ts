@@ -1,4 +1,5 @@
 /** What is being read: one file on its own, or the table from its first page to its last. Reading never changes the recipe. */
+import { keepMarks, marksOf, mergeMarks, watchMarks, type Marked } from '../core/marker.ts';
 import type { Place } from '../core/places.ts';
 import type { Id, Mark, PageItem, PageSize, Source, Turn } from '../core/recipe.ts';
 import { finder } from '../engine/find.ts';
@@ -61,6 +62,9 @@ export class Book {
   page = $state(0);
   entries = $state.raw<Entry[]>([]);
 
+  /** What somebody marked in this file, in the order of its pages. The table has none of its own. */
+  marked = $state.raw<Marked[]>([]);
+
   query = $state('');
   hits = $state.raw<Hit[]>([]);
   nth = $state(-1);
@@ -77,6 +81,9 @@ export class Book {
   private round = 0;
   private onFirst: (hit: Hit) => void = () => {};
   private gone = false;
+  private unsaved = false;
+  private unwatch = () => {};
+  private copy: { marked: Marked[]; made: Promise<{ pdf: Blob; signed: boolean }> } | null = null;
 
   constructor(
     private readonly remote: Remote<PagesWorker>,
@@ -89,7 +96,38 @@ export class Book {
     this.names = names;
     this.at = at.page < leaves.length ? at : { page: 0, down: 0 };
     this.page = this.at.page;
+    if (file) {
+      this.marked = marksOf(file.print);
+      this.unwatch = watchMarks(file.print, () => !this.unsaved && (this.marked = marksOf(file.print)));
+    }
     void this.findChapters();
+  }
+
+  /** Returns false when this device had no room to keep them. They stay until the file is closed. */
+  mark(all: Marked[]): boolean {
+    const { print } = this.file!;
+    // Marks that found no room are only here, so then nothing is taken from there.
+    this.marked = mergeMarks(this.marked, all, this.unsaved ? this.marked : marksOf(print));
+    this.unsaved = !keepMarks(print, this.marked);
+    return !this.unsaved;
+  }
+  /** The file as it goes out: as it came, or a copy with the marks in it. */
+  async out(): Promise<{ pdf: Blob; signed: boolean }> {
+    const { id, pdf } = this.file!;
+    const { marked } = this;
+    if (!marked.length) return { pdf, signed: false };
+    // Kept until the marks change. A browser shares only right after a press, so a copy that took too long is there for the next one.
+    if (this.copy?.marked !== marked) {
+      const made = this.remote.marked(id, marked);
+      this.copy = { marked, made };
+      made.catch(() => this.copy?.made === made && (this.copy = null));
+    }
+    return this.copy!.made;
+  }
+  /** A picture of a page as it is in its file, for paper. */
+  picture(n: number, width: number, height: number): Promise<ImageBitmap> {
+    const { source, index } = this.leaves[n]!;
+    return this.remote.render(source, index, width, height);
   }
 
   get name(): string {
@@ -246,6 +284,7 @@ export class Book {
   /** Answers still on their way are no longer wanted. */
   close(): void {
     this.gone = true;
+    this.unwatch();
     this.forgetSearch();
   }
 }

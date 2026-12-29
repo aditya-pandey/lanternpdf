@@ -265,7 +265,7 @@ export class Original {
   ) {}
 
   /** Also hides notes that sit on a hidden layer in the open file, because PDFium would draw them. */
-  static async read(file: PdfDocument, wanted: number[]): Promise<Original> {
+  static async read(file: PdfDocument, wanted: number[], hide = true): Promise<Original> {
     const load = (bytes: Uint8Array) => PDFDocument.load(bytes, { updateMetadata: false, parseSpeed: Infinity, password: '' });
     let found: Original;
     try {
@@ -284,7 +284,7 @@ export class Original {
       const copy = await load(file.copyOf(wanted));
       found = new Original(copy.context, new Map(wanted.map((index, i) => [index, copy.getPage(i).node])), new Set(), () => false);
     }
-    for (const index of wanted) file.hideNotes(index, found.hiddenNotes(index));
+    if (hide) for (const index of wanted) file.hideNotes(index, found.hiddenNotes(index));
     return found;
   }
 
@@ -481,6 +481,14 @@ export class Original {
     });
     return found;
   }
+}
+
+/** Whether someone signed a file that is open to be read. Changes nothing in it. */
+export async function signedIn(file: PdfDocument): Promise<boolean> {
+  const { signatures } = file.facts();
+  if (signatures || file.original!.size > LARGEST) return signatures;
+  const original = await Original.read(file, Array.from({ length: file.pageCount }, (_, i) => i), false).catch(() => null);
+  return original?.paperwork()?.signatures ?? signatures;
 }
 
 /** All that is known about a file when it arrives. A photo was made into a PDF here, so there is nothing to find. */

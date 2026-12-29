@@ -32,7 +32,8 @@ export const fits = (usual: number, room: number): number => Math.max(room, 1) /
 export const calm = (usual: number, room: number): number => Math.min(fits(usual, Math.min(room, CALM)), LARGEST_CALM);
 
 /** A page wider than the others is never wider than the room, unless everything is enlarged. All of it lies on whole pixels. */
-export function flow(pages: PageSize[], usual: number, room: number, scale: number): Flow {
+/** `lead` is the room above the first page, `tail` that below the last. */
+export function flow(pages: PageSize[], usual: number, room: number, scale: number, lead = GAP, tail = GAP): Flow {
   const n = pages.length;
   const plan: Flow = { tops: new Float64Array(n), lefts: new Float64Array(n), widths: new Float64Array(n), heights: new Float64Array(n), width: room, height: 0 };
   if (!n) return plan;
@@ -42,8 +43,8 @@ export function flow(pages: PageSize[], usual: number, room: number, scale: numb
     plan.widths[i] = Math.max(1, Math.min(pages[i]!.width * scale, most));
     points += plan.heights[i] = Math.max(1, (plan.widths[i]! * pages[i]!.height) / pages[i]!.width);
   }
-  const less = Math.min(1, (HIGHEST - GAP * (n + 1)) / points);
-  let y = GAP;
+  const less = Math.min(1, (HIGHEST - GAP * (n - 1) - lead - tail) / points);
+  let y = lead;
   for (let i = 0; i < n; i++) {
     plan.widths[i] = Math.max(1, Math.round(plan.widths[i]! * less));
     plan.heights[i] = Math.max(1, Math.round(plan.heights[i]! * less));
@@ -52,7 +53,7 @@ export function flow(pages: PageSize[], usual: number, room: number, scale: numb
     plan.width = Math.max(plan.width, plan.widths[i]!);
   }
   for (let i = 0; i < n; i++) plan.lefts[i] = Math.round((plan.width - plan.widths[i]!) / 2);
-  plan.height = y;
+  plan.height = y - GAP + tail;
   return plan;
 }
 

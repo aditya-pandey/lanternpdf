@@ -1,17 +1,20 @@
 <script lang="ts">
   import { flushSync, onMount, type Snippet, untrack } from 'svelte';
   import { count } from '../core/words.ts';
+  import type { Colour, Marked } from '../core/marker.ts';
   import type { Link } from '../engine/pdfium.ts';
   import type { Book, Hit } from './book.svelte.ts';
+  import Chosen from './Chosen.svelte';
   import Contents from './Contents.svelte';
   import type { Desk } from './desk.svelte.ts';
+  import Files from './Files.svelte';
   import Find from './Find.svelte';
   import Icon from './Icon.svelte';
   import Leaf from './Leaf.svelte';
-  import Logo from './Logo.svelte';
   import { toPage, toScreen } from './loupe.ts';
   import { calm, copied, fits, flow, GAP, letterAt, near, placeAt, rectsOf, usual, wordAt, yOf, type Entry, type InFlow } from './reading.ts';
-  import Switch from './Switch.svelte';
+  import { clearSheets, laySheets, WEBKIT } from './print.ts';
+  import Slider from './Slider.svelte';
 
   let { desk, book, notices, onarrange }: { desk: Desk; book: Book; notices: Snippet; onarrange: () => void } = $props();
 
@@ -22,6 +25,10 @@
   let wide = $state(0);
   let tall = $state(0);
   const narrow = $derived(whole > 0 && whole < 760);
+  /** The bar lies over the pages, so that they have the whole window once it has gone. */
+  const LEAD = 64;
+  /** How far down the window the page lies that counts as being read. */
+  const READ = 0.35;
   const margin = $derived(narrow ? 8 : 28);
   const room = $derived(Math.max(wide - margin * 2, 1));
 
@@ -42,6 +49,7 @@
   };
   let dark = $state(kept('lantern-pdf-dark') === 'yes');
   let finding = $state(false);
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
 
   // The scroll. Only the pages near the view exist.
 
@@ -52,27 +60,60 @@
   let asked = $state<number | 'fit' | null>(null);
   const [least, most] = $derived([Math.min(calm(normal, room), fits(normal, room)) * 0.4, Math.max(fits(normal, room), 96 / 72) * 6]);
   const scale = $derived(asked === 'fit' ? fits(normal, room) : (asked ?? calm(normal, room)));
-  const plan = $derived(flow(sizes, normal, room, scale));
+  const plan = $derived(flow(sizes, normal, room, scale, LEAD, 84));
   let range = $state.raw<[number, number]>([0, -1]);
   let resting = $state(true);
+  /** Every file has a reader of its own. What still waits for something when that file was left must not go on with the next one. */
+  const own = untrack(() => book);
+  const left = () => desk.book !== own;
   /** The page somebody asked for. It counts as the one being read as long as it can be seen, even when the end of the file stops the scroll before it. */
   let aimed: number | null = null;
 
   function look() {
     const top = scroll.scrollTop;
-    book.at = placeAt(plan, top + GAP);
+    book.at = placeAt(plan, top + LEAD);
+    along = top / Math.max(plan.height - tall, 1);
     const seen = near(plan, top + 1, top + tall - 1);
     if (aimed !== null && (aimed < seen[0] || aimed > seen[1])) aimed = null;
-    const last = top > 0 && top + tall >= plan.height - 2 ? sizes.length - 1 : null;
-    book.page = aimed ?? last ?? placeAt(plan, top + tall * 0.35).page;
+    const last = top > 0 && top + tall >= plan.height - 72 ? sizes.length - 1 : null;
+    book.page = aimed ?? last ?? placeAt(plan, top + tall * READ).page;
     const [from, to] = near(plan, top - tall, top + tall * 2);
     if (from !== range[0] || to !== range[1]) range = [from, to];
     if (back && Math.abs(book.page - back.landed) > 2) back = null;
   }
+  /** How far through the file, from 0 to 1. */
+  let along = $state(0);
+
+  // The bars go away while somebody reads on, and come back when they scroll up, tap a page or go to the upper edge.
+
+  let bare = $state(false);
+  let [seen, run] = [0, 0];
+  /** The app itself moved the pages. That is no sign of anything. */
+  function moved() {
+    look();
+    [seen, run] = [scroll.scrollTop, 0];
+    if (seen <= 4) bare = false;
+  }
+  function follows() {
+    const top = scroll.scrollTop;
+    const by = top - seen;
+    seen = top;
+    if (!by) return;
+    run = Math.sign(by) === Math.sign(run) ? run + by : by;
+    if (top <= 4 || run < -24) bare = false;
+    else if (run > 48 && top > LEAD) bare = true;
+  }
   let rest = 0;
   let idle = 0;
+  /** The slider at the edge stays a little after the last scroll. */
+  let sliding = $state(false);
+  let slid = 0;
   function scrolled() {
     look();
+    follows();
+    sliding = true;
+    clearTimeout(slid);
+    slid = window.setTimeout(() => (sliding = false), 1200);
     if (resting) resting = false;
     clearTimeout(rest);
     rest = window.setTimeout(() => (resting = true), 110);
@@ -86,8 +127,8 @@
     long.style.width = `${plan.width + margin * 2}px`;
     long.style.height = `${plan.height}px`;
     untrack(() => {
-      scroll.scrollTop = yOf(plan, book.at) - GAP;
-      look();
+      scroll.scrollTop = yOf(plan, book.at) - LEAD;
+      moved();
     });
   });
   /** Pages came in between. What points at a page by its number points at another one now. */
@@ -98,13 +139,18 @@
       unhold();
     });
   });
-  onMount(() => () => (clearTimeout(rest), clearTimeout(idle), clearTimeout(tipping)));
+  onMount(() => () => {
+    for (const wait of [rest, idle, tipping, slid]) clearTimeout(wait);
+    printing = null;
+    prints++;
+    clearSheets();
+  });
 
   function jump(to: InFlow) {
     grip = null;
     aimed = to.page;
-    scroll.scrollTop = yOf(plan, to) - (to.down ? 60 : GAP);
-    look();
+    scroll.scrollTop = yOf(plan, to) - LEAD - (to.down ? 46 : 0);
+    moved();
   }
   const toPageNumber = (n: number) => jump({ page: Math.min(Math.max(n, 0), sizes.length - 1), down: 0 });
   const inView = (n: number) => () => {
@@ -119,7 +165,8 @@
   let grip: { x: number; y: number; place: InFlow; over: number; across: number; until: number } | null = null;
   function zoomTo(next: number | 'fit', at?: { x: number; y: number }) {
     const box = scroll.getBoundingClientRect();
-    const [x, y] = at ? [at.x - box.left, at.y - box.top] : [wide / 2, tall / 2];
+    // Without a pointer it goes around the line that tells which page is being read, so that stays the same page.
+    const [x, y] = at ? [at.x - box.left, at.y - box.top] : [wide / 2, tall * READ];
     if (!grip || performance.now() > grip.until || Math.hypot(grip.x - x, grip.y - y) > 2) {
       const place = placeAt(plan, scroll.scrollTop + y);
       const across = (scroll.scrollLeft + x - margin - plan.lefts[place.page]!) / plan.widths[place.page]!;
@@ -134,7 +181,20 @@
     });
     scroll.scrollTop = yOf(plan, place) + over - y;
     scroll.scrollLeft = margin + plan.lefts[place.page]! + across * plan.widths[place.page]! - x;
-    look();
+    moved();
+  }
+  /** Two taps: closer to that place, or back to the whole width. It glides there, so the eye can follow. */
+  function dive(at: { x: number; y: number }) {
+    const whole = fits(normal, room);
+    const [from, to] = [scale, scale > whole * 1.15 ? whole : whole * 2.2];
+    const began = performance.now();
+    const step = (time: number) => {
+      const done = still.matches ? 1 : Math.min(Math.max(time - began, 0) / 200, 1);
+      if (done === 1) return zoomTo(to === whole ? 'fit' : to, at);
+      zoomTo(from * (to / from) ** (1 - (1 - done) ** 3), at);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
   const zoomBy = (by: 1 | -1) => {
     zoomTo(scale * (by > 0 ? 1.25 : 0.8));
@@ -246,13 +306,21 @@
     const { clientX: x, clientY: y } = event;
     const clicks = Math.min(event.detail, 3);
     const point = pointAt(x, y, clicks > 1);
-    if (!point) return void (ends = null);
+    // A mark can be pressed before the words of its page have been read.
+    if (!point) {
+      ends = null;
+      editing = markAt(x, y)?.id ?? null;
+      return void book.read(placeAt(plan, scroll.scrollTop + y - box.top).page).catch(() => {});
+    }
     const base = event.shiftKey && ends ? ([ends[0], ends[0]] as Span) : around(point, clicks);
     drag = { base, clicks, start: [x, y], x, y, moved: false };
     ends = event.shiftKey && ends ? [ends[0], point] : base;
+    pulling = true;
+    editing = null;
     requestAnimationFrame(creep);
   }
   function pull(event: MouseEvent) {
+    if (bare && !finger && !event.buttons && event.clientY < 12) bare = false;
     if (!drag) return;
     if (!event.buttons) return release();
     const far = Math.hypot(event.clientX - drag.start[0], event.clientY - drag.start[1]);
@@ -292,8 +360,11 @@
   }
   function release() {
     if (!drag) return;
+    const { moved: far, clicks, x, y } = drag;
+    pulling = false;
     drag = null;
     settle();
+    if (!far && clicks === 1) editing = markAt(x, y)?.id ?? null;
   }
   function settle() {
     mirror();
@@ -332,6 +403,7 @@
   }
   function unhold() {
     ends = null;
+    if (finger) getSelection()?.removeAllRanges();
     mirror();
   }
 
@@ -349,12 +421,12 @@
   async function gather(): Promise<void> {
     const now = held;
     if (!now) return;
-    for (let n = now[0].leaf; n <= now[1].leaf && held === now; n++) await book.text(n);
+    for (let n = now[0].leaf; n <= now[1].leaf && held === now && !left(); n++) await own.text(n);
   }
   const pictures = ([a, b]: Span) => Array.from({ length: b.leaf - a.leaf + 1 }, (_, i) => a.leaf + i).every((n) => !book.textNow(n)?.trim());
   const PICTURES = 'These pages are pictures, as in a scan. Their words cannot be copied.';
   async function copy(event: ClipboardEvent) {
-    if (!held || (event.target instanceof Element && event.target.closest('input'))) return;
+    if (!held || (event.target instanceof Element && event.target.closest('input, textarea'))) return;
     const text = heldText();
     // The event goes on, but the browser holds nothing. So what was copied before stays on the clipboard.
     if (text !== null && !text.trim() && pictures(held)) return say(PICTURES);
@@ -366,6 +438,7 @@
     }
     say(`Reading ${count(held[1].leaf - held[0].leaf + 1, 'page')} to copy…`);
     await gather();
+    if (left()) return;
     const all = heldText();
     if (!all) return;
     if (!all.trim() && held && pictures(held)) return say(PICTURES);
@@ -380,7 +453,7 @@
   async function show(hit: Hit | null) {
     if (!hit) return;
     const words = await book.read(hit.leaf).catch(() => null);
-    if (!words || book.hits[book.nth] !== hit) return;
+    if (!words || left() || book.hits[book.nth] !== hit) return;
     const n = hit.leaf;
     const { upright, turn } = book.leaves[n]!;
     const [rect] = rectsOf(words, hit.from, hit.to);
@@ -388,9 +461,9 @@
     const spot = toScreen({ x: rect.x / upright.width, y: rect.y / upright.height, width: rect.width / upright.width, height: rect.height / upright.height }, turn);
     const [x, y] = [margin + plan.lefts[n]! + spot.x * plan.widths[n]!, plan.tops[n]! + spot.y * plan.heights[n]!];
     aimed = n;
-    if (y < scroll.scrollTop + 76 || y > scroll.scrollTop + tall - 110) scroll.scrollTop = y - tall * 0.35;
+    if (y < scroll.scrollTop + LEAD + 62 || y > scroll.scrollTop + tall - 110) scroll.scrollTop = y - tall * 0.35;
     if (x < scroll.scrollLeft + 12 || x > scroll.scrollLeft + wide - 60) scroll.scrollLeft = x - wide * 0.4;
-    look();
+    moved();
   }
   function openFind() {
     if (finding) find?.take();
@@ -442,12 +515,270 @@
     const { at, page } = back;
     back = null;
     aimed = page;
-    scroll.scrollTop = yOf(plan, at) - GAP;
-    look();
+    scroll.scrollTop = yOf(plan, at) - LEAD;
+    moved();
     scroll.focus({ preventScroll: true });
   }
 
+  // What lies beside chosen words, and marks
+
+  /** Where something on a page lies in the view. */
+  function inSight(n: number, rect: { x: number; y: number; width: number; height: number }) {
+    const { upright, turn } = book.leaves[n]!;
+    const on = toScreen({ x: rect.x / upright.width, y: rect.y / upright.height, width: rect.width / upright.width, height: rect.height / upright.height }, turn);
+    const [left, top] = [margin + plan.lefts[n]! + on.x * plan.widths[n]! - scroll.scrollLeft, plan.tops[n]! + on.y * plan.heights[n]! - scroll.scrollTop];
+    return { left, top, right: left + on.width * plan.widths[n]!, bottom: top + on.height * plan.heights[n]! };
+  }
+  let editing = $state<string | null>(null);
+  let writing = $state(false);
+  const mark = $derived(book.marked.find((m) => m.id === editing) ?? null);
+  /** A drag is not over yet. Only then is it known what is chosen. */
+  let pulling = $state(false);
+  /** Beside the last line, or the first one when that has left the screen. */
+  const spot = $derived.by(() => {
+    if (pulling || finding || !plan || !wide) return null;
+    const between = (all: ReturnType<typeof inSight>[]) => {
+      const here = all.filter((r) => r.bottom > 0 && r.top < tall);
+      const [first, last] = [here[0], here.at(-1)];
+      return first && last ? { x: Math.min(Math.max((last.left + last.right) / 2, 0), wide), top: first.top, bottom: last.bottom } : null;
+    };
+    if (mark) {
+      // It stays whatever moves: the keyboard of a phone takes half the window, and somebody may be writing. `along` tells that the pages moved.
+      void along;
+      const all = mark.areas.map(([x, y, width, height]) => inSight(mark.index, { x, y, width, height }));
+      const [top, bottom] = [all[0]!.top, all.at(-1)!.bottom].map((y) => Math.min(Math.max(y, 0), tall));
+      return between(all) ?? { x: wide / 2, top: top!, bottom: bottom! };
+    }
+    if (!resting || !held) return null;
+    const all = [];
+    for (let n = Math.max(held[0].leaf, range[0]); n <= Math.min(held[1].leaf, range[1]); n++) {
+      const words = book.readNow(n);
+      if (words) for (const rect of rectsOf(words, n === held[0].leaf ? held[0].at : 0, n === held[1].leaf ? held[1].at : Infinity)) all.push(inSight(n, rect));
+    }
+    return between(all);
+  });
+  /** The keyboard of a phone must not cover the words that somebody writes about. */
+  $effect(() => {
+    void tall;
+    untrack(() => {
+      if (!mark || !document.activeElement?.matches('.chosen-menu textarea')) return;
+      const [x, y, width, height] = mark.areas.at(-1)!;
+      const over = inSight(mark.index, { x, y, width, height }).bottom - Math.max(tall - 200, LEAD + 24);
+      if (over <= 0) return;
+      scroll.scrollTop += over;
+      moved();
+    });
+  });
+  /** What is chosen, when it is short enough to look for. */
+  const phrase = $derived.by(() => {
+    if (!held || held[0].leaf !== held[1].leaf || held[1].at - held[0].at > 80) return '';
+    return copied(book.textNow(held[0].leaf)?.slice(held[0].at, held[1].at) ?? '').replace(/\s+/g, ' ').trim();
+  });
+  async function wholeText(): Promise<string> {
+    await gather();
+    if (left()) return '';
+    const text = heldText() ?? '';
+    if (!text.trim()) say(PICTURES);
+    return text;
+  }
+  async function copyHeld() {
+    const ready = heldText();
+    const text = ready?.trim() ? ready : await wholeText();
+    if (!text.trim()) return;
+    await navigator.clipboard?.writeText(text).then(
+      () => (unhold(), say('Copied.')),
+      () => say('The words could not be copied from here. Press Copy on your keyboard or in the menu of your device.'),
+    );
+  }
+  async function sendHeld() {
+    const ready = heldText();
+    const text = ready?.trim() ? ready : await wholeText();
+    if (text.trim()) await desk.host.sendWords!(text).catch((error: unknown) => say(why(error)));
+  }
+  function seekHeld() {
+    const words = phrase;
+    unhold();
+    finding = false;
+    search(words);
+    flushSync(() => (finding = true));
+  }
+
+  const MOST_MARKED = 20;
+  const inkOf = (): Colour => {
+    const last = kept('lantern-pdf-ink');
+    return last === 'green' || last === 'pink' || last === 'blue' ? last : 'yellow';
+  };
+  function setMarks(all: Marked[]) {
+    if (!book.mark(all)) say('This device has no room to keep your marks. Download the file to keep them.');
+  }
+  async function markHeld(note: boolean) {
+    const now = held;
+    if (!now || !book.file) return;
+    if (now[1].leaf - now[0].leaf >= MOST_MARKED) return say(`Mark ${MOST_MARKED} pages or fewer at once.`);
+    const made: Marked[] = [];
+    for (let n = now[0].leaf; n <= now[1].leaf; n++) {
+      const words = await own.read(n).catch(() => null);
+      if (left()) return;
+      if (!words?.text.trim()) continue;
+      const [from, to] = [n === now[0].leaf ? now[0].at : 0, Math.min(n === now[1].leaf ? now[1].at : Infinity, words.text.length)];
+      const areas = rectsOf(words, from, to).map(({ x, y, width, height }) => [x, y, width, height].map((v) => Math.round(v * 100) / 100) as Marked['areas'][number]);
+      if (areas.length) made.push({ id: `${Date.now().toString(36)}-${n}`, index: book.leaves[n]!.index, from, to, areas, colour: inkOf(), note: '' });
+    }
+    if (held !== now) return;
+    if (!made.length) return say(PICTURES);
+    // A new mark takes the place of those it covers whole, but never of something written.
+    const covered = (m: Marked) => !m.note && made.some((o) => o.index === m.index && o.from <= m.from && o.to >= m.to);
+    setMarks([...book.marked.filter((m) => !covered(m)), ...made]);
+    unhold();
+    writing = note;
+    editing = made[0]!.id;
+    desk.said = 'Highlighted.';
+  }
+  function change(by: Partial<Marked>) {
+    if (by.colour) keep('lantern-pdf-ink', by.colour);
+    setMarks(book.marked.map((m) => (m.id === editing ? { ...m, ...by } : m)));
+  }
+  function unmark() {
+    setMarks(book.marked.filter((m) => m.id !== editing));
+    editing = null;
+    desk.said = 'Mark removed.';
+    scroll.focus({ preventScroll: true });
+  }
+  function markAt(x: number, y: number): Marked | undefined {
+    if (!book.file || !book.marked.length) return;
+    const box = scroll.getBoundingClientRect();
+    const slack = finger ? 6 : 1;
+    return book.marked.findLast(
+      (m) =>
+        m.index >= range[0] && m.index <= range[1] &&
+        m.areas.some(([ax, ay, width, height]) => {
+          const r = inSight(m.index, { x: ax, y: ay, width, height });
+          return x - box.left >= r.left - slack && x - box.left <= r.right + slack && y - box.top >= r.top - slack && y - box.top <= r.bottom + slack;
+        }),
+    );
+  }
+  function toMark(one: Marked) {
+    if (narrow) opened = false;
+    writing = false;
+    editing = one.id;
+    jump({ page: one.index, down: one.areas[0]![1] / book.leaves[one.index]!.upright.height });
+  }
+
+  /** A finger on the pages: on a mark it opens that, twice it comes closer, and once it calls the bars or sends them away. */
+  let heldBefore = false;
+  let menuBefore = false;
+  let lastTap = { at: -Infinity, x: 0, y: 0 };
+  function tapped(event: MouseEvent) {
+    if (!finger || (event.target as Element).closest('a, button') || held || heldBefore || menuBefore) return;
+    const { clientX: x, clientY: y, timeStamp: at } = event;
+    if (at - lastTap.at < 320 && Math.hypot(x - lastTap.x, y - lastTap.y) < 40) {
+      lastTap.at = -Infinity;
+      bare = !bare;
+      return dive({ x, y });
+    }
+    if (editing) return void (editing = null);
+    const on = markAt(x, y);
+    writing = false;
+    if (on) return void (editing = on.id);
+    lastTap = { at, x, y };
+    bare = !bare;
+  }
+
+  // The file as a whole: sharing, downloading, printing, and going to another one
+
+  const why = (error: unknown) => (error as Error | undefined)?.message || String(error);
+  let open = $state<'more' | 'files' | null>(null);
+  let menu = $state<HTMLElement>();
+  let opener: HTMLElement | null = null;
+  function toggleMenu(what: 'more' | 'files', event: MouseEvent & { currentTarget: HTMLElement }) {
+    if (open === what) return shutMenu();
+    opener = event.currentTarget;
+    flushSync(() => (open = what));
+    // A keyboard goes along. A finger would only see a ring it does not need.
+    if (!event.detail) menu?.querySelector('button')?.focus();
+  }
+  function shutMenu() {
+    open = null;
+    if (menu?.contains(document.activeElement)) opener?.focus({ preventScroll: true });
+  }
+  const does = (work: () => unknown) => () => (shutMenu(), void work());
+
+  let busy = false;
+  /** Somebody may have gone on to something else by then. */
+  const report = (what: string) => (left() ? desk.tell(what) : say(what));
+  async function goesOut(work: (name: string, pdf: Blob) => Promise<unknown>) {
+    const { file } = own;
+    if (busy || !file) return;
+    busy = true;
+    try {
+      const { pdf, signed } = await own.out();
+      const done = await work(file.name, pdf);
+      if (signed) report('This PDF was signed. In a copy with marks the signature no longer counts.');
+      else if (typeof done === 'string') report(done);
+    } catch (error) {
+      report(why(error));
+    } finally {
+      busy = false;
+    }
+  }
+  const send = () => goesOut((name, pdf) => desk.host.send!(name, pdf));
+  const download = () => {
+    const marked = own.marked.length > 0;
+    return goesOut((name, pdf) => desk.host.save(marked ? name.replace(/(\.pdf)?$/i, ' marked.pdf') : name, pdf));
+  };
+
+  const canPrint = $derived(!desk.host.printFile || (!!book.file && !book.file.locked));
+  /** Pages laid ready so far. Null when nothing is being printed. */
+  let printing = $state<number | null>(null);
+  /** Print can be pressed again before one that was stopped has noticed. */
+  let prints = 0;
+  async function print() {
+    if (printing !== null) return;
+    if (!canPrint) return say(book.file ? 'Android cannot print a file that is locked with a password.' : 'Export your pages first. Then open that file and print it.');
+    if (desk.host.printFile) return goesOut((name, pdf) => desk.host.printFile!(name, pdf));
+    printing = 0;
+    const run = ++prints;
+    const wanted = () => run === prints && printing !== null;
+    try {
+      const ready = await laySheets(own, (done) => wanted() && (printing = done), wanted);
+      if (!ready) return;
+      if (desk.host.printPages) await desk.host.printPages();
+      else window.print();
+    } catch (error) {
+      say(why(error));
+    } finally {
+      if (run === prints) printing = null;
+    }
+  }
+
+  // svelte-ignore state_referenced_locally (the machine stays the same)
+  const canFill = desk.host.kind === 'web' && document.fullscreenEnabled;
+  let filled = $state(!!document.fullscreenElement);
+  const fill = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => say('This browser does not allow full screen here.'));
+
+  const others = $derived(desk.recent.filter((r) => r.print !== book.file?.print));
+  function toFile(one: (typeof others)[number]) {
+    shutMenu();
+    desk.beside = true;
+    void desk.openRecent(one);
+  }
+
+  /** A file grows from where it was pressed. From another file it comes in from the side. The pages are already being drawn meanwhile. */
+  function arrive(node: HTMLElement) {
+    const { origin, beside } = desk;
+    [desk.origin, desk.beside] = [null, false];
+    if (still.matches) return;
+    const easing = 'cubic-bezier(0.2, 0.8, 0.3, 1)';
+    if (beside) return void node.querySelector('.view')!.animate([{ transform: 'translateX(56px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 230, easing });
+    const { width, height } = node.getBoundingClientRect();
+    if (!origin || !width) return void node.animate([{ transform: 'translateY(18px) scale(0.985)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, easing });
+    const at = `translate(${origin.left}px, ${origin.top}px) scale(${origin.width / width}, ${origin.height / height})`;
+    node.style.transformOrigin = '0 0';
+    node.animate([{ transform: at, opacity: 0.3, borderRadius: '20px' }, { opacity: 1, offset: 0.5 }, { transform: 'none', opacity: 1, borderRadius: '0' }], { duration: 280, easing }).onfinish = () => (node.style.transformOrigin = '');
+  }
+
   let numbering = $state(false);
+  const bars = $derived(!bare || finding || open !== null || (contents && narrow) || numbering || editing !== null);
   function typed(event: KeyboardEvent & { currentTarget: HTMLInputElement }) {
     if (event.key !== 'Enter' && event.key !== 'Escape') return;
     event.preventDefault();
@@ -471,7 +802,7 @@
   export function key(event: KeyboardEvent): boolean {
     const main = event.metaKey || event.ctrlKey;
     const name = event.key.toLowerCase();
-    const typing = (event.target as Element).matches('input');
+    const typing = (event.target as Element).matches('input, textarea');
     aimed = null;
     if (main) {
       if (name === 'f') openFind();
@@ -479,7 +810,7 @@
       else if (name === '+' || name === '=') zoomBy(1);
       else if (name === '-') zoomBy(-1);
       else if (name === '0') zoomTo('fit');
-      else if (name === 'p') say('Lantern PDF cannot print yet.');
+      else if (name === 'p') void print();
       else if (name === 'a' && !typing) {
         finger = false;
         ends = [
@@ -491,9 +822,12 @@
       } else return ['s', 'e', 'z', 'y'].includes(name) && !typing;
       return true;
     }
+    if (name === 'escape' && editing) return (editing = null), scroll.focus({ preventScroll: true }), true;
     if (typing || event.altKey) return false;
     if (name === 'escape') {
-      if (held) unhold();
+      if (open) shutMenu();
+      else if (printing !== null) printing = null;
+      else if (held) unhold();
       else if (finding) closeFind();
       else if (contents && narrow) toggleContents(false);
       else return false;
@@ -503,55 +837,77 @@
     // The browser would fly over every page in between.
     else if (name === 'home' || name === 'end') {
       scroll.scrollTop = name === 'home' ? 0 : scroll.scrollHeight;
-      look();
+      moved();
     } else if ((name === 'arrowright' || name === 'arrowleft') && plan.width <= room + 1) toPageNumber(book.page + (name === 'arrowright' ? 1 : -1));
     else return false;
     return true;
   }
 </script>
 
-<svelte:window onmousemove={pull} onmouseup={release} onpagehide={() => desk.keepPlace()} />
-<svelte:document onselectionchange={fingered} oncopy={copy} onvisibilitychange={() => document.hidden && desk.keepPlace()} />
+<svelte:window onmousemove={pull} onmouseup={release} onpagehide={() => desk.keepPlace()} onpointerdown={(e) => open && !(e.target as Element).closest('.menu, .opens') && (open = null)} onafterprint={() => !desk.host.printPages && !WEBKIT && clearSheets()} />
+<svelte:document onselectionchange={fingered} oncopy={copy} onvisibilitychange={() => document.hidden && desk.keepPlace()} onfullscreenchange={() => (filled = !!document.fullscreenElement)} />
 
 {#snippet number()}
   {#if numbering}
     <!-- svelte-ignore a11y_autofocus (it takes the place of the button that was pressed) -->
     <label class="number"><span class="spoken">Go to page</span><input autofocus inputmode="numeric" value={book.page + 1} onfocus={(e) => e.currentTarget.select()} onkeydown={typed} onblur={() => (numbering = false)} /> of {sizes.length}</label>
   {:else}
-    <button class="number" aria-label="Page {book.page + 1} of {sizes.length}. Go to another page" onclick={() => (numbering = true)}>{narrow ? '' : 'Page '}{book.page + 1} of {sizes.length}</button>
+    <button class="number" aria-label="Page {book.page + 1} of {sizes.length}. Go to another page" onclick={() => (numbering = true)}>{book.page + 1} of {sizes.length}</button>
   {/if}
 {/snippet}
 
-<main class={['reader', { narrow, night: dark }]} aria-label={book.file ? book.name : 'Reading your pages'} bind:clientWidth={whole}>
-  <header>
-    <button class="button home-way" aria-label="Home" onclick={() => desk.goHome()}><Icon name="home" />{#if !narrow}Home{/if}</button>
-    {#if whole >= 1000}<h1><span class="spoken">Lantern PDF</span><button class="logo-way" tabindex="-1" aria-hidden="true" title="Home" onclick={() => desk.goHome()}><Logo tile /></button></h1>{/if}
-    <Switch reading busy={desk.arranging} {onarrange} />
-    <h2 title={book.name || undefined}>{book.name}</h2>
+{#snippet smaller()}
+  <button class="button" aria-label="Smaller" title="Smaller" aria-disabled={scale <= least + 1e-6} onclick={() => zoomBy(-1)}><Icon name="less" /></button>
+{/snippet}
+{#snippet larger()}
+  <button class="button" aria-label="Larger" title="Larger" aria-disabled={scale >= most - 1e-6} onclick={() => zoomBy(1)}><Icon name="more" /></button>
+{/snippet}
+
+<main class={['reader', { narrow, night: dark, bare: !bars }]} aria-label={book.file ? book.name : 'Reading your pages'} bind:clientWidth={whole} {@attach arrive}>
+  <header inert={narrow && finding} onfocusin={(e) => (e.target as Element).matches(':focus-visible') && (bare = false)}>
+    <button class="button home-way" aria-label="Home" title="Home" onclick={() => desk.goHome()}><Icon name="home" /></button>
+    <h2><button class="opens" aria-expanded={open === 'files'} title={book.name || undefined} onclick={(e) => toggleMenu('files', e)}><span>{book.name || 'Your pages'}</span><Icon name="drop" /></button></h2>
     {#if !narrow}
-      <button class="button" aria-pressed={contents} onclick={() => toggleContents(!contents)}><Icon name="list" />Contents</button>
+      <button class="button" aria-label="Contents" title="Contents" aria-pressed={contents} onclick={() => toggleContents(!contents)}><Icon name="list" /></button>
     {/if}
-    <button class="button search" aria-pressed={finding} onclick={() => (finding ? closeFind() : openFind())}>{#if !narrow}<Icon name="look" />{/if}Search</button>
-    {#if !narrow}
-      <span class="zoom">
-        <button class="button" aria-label="Smaller" aria-disabled={scale <= least + 1e-6} onclick={() => zoomBy(-1)}><Icon name="less" /></button>
-        <button class="button" aria-pressed={asked === 'fit'} onclick={() => zoomTo('fit')}>Fit</button>
-        <button class="button" aria-label="Larger" aria-disabled={scale >= most - 1e-6} onclick={() => zoomBy(1)}><Icon name="more" /></button>
-      </span>
-      <button class="button" aria-pressed={dark} onclick={() => ((dark = !dark), keep('lantern-pdf-dark', dark ? 'yes' : 'no'))}><Icon name="night" />Dark</button>
+    <button class="button" aria-label="Search" title="Search" aria-pressed={finding} onclick={() => (finding ? closeFind() : openFind())}><Icon name="look" /></button>
+    {#if book.file}
+      {#if desk.host.send}<button class="button" aria-label="Share" title="Share" onclick={send}><Icon name="share" /></button>
+      {:else}<button class="button" aria-label="Download" title="Download" onclick={download}><Icon name="down" /></button>{/if}
     {/if}
+    {#if !narrow}<button class="button arrange" title="Reorder, merge, black out and export" aria-busy={desk.arranging} onclick={onarrange}><Icon name="order" />Arrange</button>{/if}
+    <button class="button opens" aria-label="More" title="More" aria-expanded={open === 'more'} onclick={(e) => toggleMenu('more', e)}><Icon name="dots" /></button>
     <!-- Back to the table under it. Without one, the way back is home. -->
-    {#if book.file && desk.pageItems.length && !desk.atHome}<button class="button" aria-label="Close" onclick={() => desk.stopReading()}><Icon name="shut" />{#if !narrow}Close{/if}</button>{/if}
+    {#if book.file && desk.pageItems.length && !desk.atHome}<button class="button" aria-label="Close" title="Close" onclick={() => desk.stopReading()}><Icon name="shut" /></button>{/if}
   </header>
+  {#if open}
+    <div class={['menu', open]} bind:this={menu}>
+      {#if open === 'files'}
+        <Files all={others} onfile={toFile} onpick={does(() => desk.pick())} />
+      {:else}
+        {#if narrow}
+          <button class="arrange" onclick={does(onarrange)}><Icon name="order" />Arrange pages</button>
+        {/if}
+        {#if book.file}<button onclick={does(download)}><Icon name="down" />Download</button>{/if}
+        {#if canPrint}<button onclick={does(print)}><Icon name="print" />Print</button>{/if}
+        <button aria-pressed={dark} onclick={does(() => ((dark = !dark), keep('lantern-pdf-dark', dark ? 'yes' : 'no')))}><Icon name="night" />Dark pages{#if dark}<span class="on"><Icon name="done" /></span>{/if}</button>
+        {#if canFill}<button aria-pressed={filled} onclick={does(fill)}><Icon name="corners" />Full screen{#if filled}<span class="on"><Icon name="done" /></span>{/if}</button>{/if}
+        <div class="zoom">
+          <button class="fit" onclick={() => zoomTo('fit')}>Fit to width</button>
+          {#if narrow}{@render smaller()}{@render larger()}{/if}
+        </div>
+      {/if}
+    </div>
+  {/if}
 
   <div class="body">
     {#if contents}
-      <div class="side"><Contents {book} thumbs={desk.thumbs} {dark} onentry={toEntry} onpage={(n) => ((narrow && (opened = false)), toPageNumber(n))} onclose={() => toggleContents(false)} /></div>
+      <div class="side"><Contents {book} thumbs={desk.thumbs} {dark} onentry={toEntry} onpage={(n) => ((narrow && (opened = false)), toPageNumber(n))} onmark={toMark} onclose={() => toggleContents(false)} /></div>
     {/if}
     <div class="view">
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (it scrolls, so the keyboard has to reach it) -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events (it scrolls, so the keyboard has to reach it) -->
       <div
-        class={['scroll', { mouse: !finger }]}
+        class={['scroll', { mouse: !finger, over: plan.width > room + 1 }]}
         role="group"
         aria-label="Pages"
         tabindex="0"
@@ -559,7 +915,8 @@
         bind:clientWidth={wide}
         bind:clientHeight={tall}
         onscroll={scrolled}
-        onpointerdown={(e) => (finger = e.pointerType !== 'mouse')}
+        onpointerdown={(e) => ((finger = e.pointerType !== 'mouse'), (heldBefore = !!held), (menuBefore = open !== null))}
+        onclick={tapped}
         onmousedown={press}
         {@attach gestures}
       >
@@ -584,6 +941,28 @@
           {/each}
         </div>
       </div>
+      {#if plan.height > tall * 2}<Slider {book} thumbs={desk.thumbs} {dark} shown={sliding || bars} at={Math.min(Math.max(along, 0), 1)} onmove={(to) => ((aimed = null), (scroll.scrollTop = to * (plan.height - tall)), moved())} />{/if}
+      {#if spot && (held || mark)}
+        {#key mark?.id}
+          <Chosen
+            {spot}
+            room={{ width: wide, height: tall }}
+            {finger}
+            {mark}
+            {writing}
+            canMark={!!book.file}
+            canSearch={!!phrase}
+            canSend={!!desk.host.sendWords}
+            oncopy={copyHeld}
+            onmark={markHeld}
+            onsearch={seekHeld}
+            onsend={sendHeld}
+            onchange={change}
+            onremove={unmark}
+            onclose={() => ((editing = null), scroll.focus({ preventScroll: true }))}
+          />
+        {/key}
+      {/if}
       <div class="above">
         {#if finding}
           <div class="finder"><Find bind:this={find} {book} onwords={search} onstep={(by) => void show(book.step(by))} onclose={closeFind} /></div>
@@ -591,26 +970,19 @@
         {@render notices()}
       </div>
       <div class="foot">
+        {#if printing !== null}<p class="tip" role="status">Getting page {printing + 1} of {sizes.length} ready to print <button class="stop" onclick={() => (printing = null)}>Stop</button></p>{/if}
         {#if tip}<p class="tip" role="status">{tip}</p>{/if}
         <div class="pills">
           {#if back}<button class="pill on-bar" onclick={goBack}><Icon name="back" />Back to page {back.page + 1}</button>{/if}
-          {#if !narrow}<div class="pill on-bar">{@render number()}</div>{/if}
+          <div class="pill on-bar goes" role="presentation" onfocusin={(e) => (e.target as Element).matches(':focus-visible') && (bare = false)}>
+            {#if narrow}<button class="button" aria-label="Contents" aria-pressed={contents} onclick={() => toggleContents(!contents)}><Icon name="list" /></button>{:else}{@render smaller()}{/if}
+            {@render number()}
+            {#if !narrow}{@render larger()}{/if}
+          </div>
         </div>
       </div>
     </div>
   </div>
-
-  {#if narrow}
-    <footer class="on-bar">
-      <button aria-pressed={contents} onclick={() => toggleContents(!contents)}>Contents</button>
-      {@render number()}
-      <span>
-        <button aria-label="Smaller" aria-disabled={scale <= least + 1e-6} onclick={() => zoomBy(-1)}><Icon name="less" /></button>
-        <button aria-label="Larger" aria-disabled={scale >= most - 1e-6} onclick={() => zoomBy(1)}><Icon name="more" /></button>
-      </span>
-      <button aria-pressed={dark} onclick={() => ((dark = !dark), keep('lantern-pdf-dark', dark ? 'yes' : 'no'))}>Dark</button>
-    </footer>
-  {/if}
 </main>
 
 <style>
@@ -618,36 +990,114 @@
     position: absolute;
     inset: 0;
     z-index: 3;
-    display: grid;
-    grid-template: 68px minmax(0, 1fr) auto / minmax(0, 1fr);
+    overflow: hidden;
     background: var(--table);
     color: var(--ink);
   }
+  /* Over the pages. While somebody reads on, both bars slide out of the way. */
   header {
+    position: absolute;
+    z-index: 4;
+    inset: 0 0 auto;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 0 20px 0 32px;
+    gap: 2px;
+    height: 56px;
+    padding: 0 12px;
+    background: var(--table);
+    transition: transform var(--move);
   }
-  h1,
+  .bare header {
+    transform: translateY(-100%);
+  }
+  .goes {
+    transition:
+      transform var(--move),
+      opacity var(--move);
+  }
+  .bare .goes {
+    opacity: 0;
+    transform: translateY(70px);
+    pointer-events: none;
+  }
+  header .button {
+    padding: 0 12px;
+  }
   h2 {
-    margin: 0;
-  }
-  h1 {
-    margin-right: 12px;
-  }
-  .home-way {
-    margin-left: -12px;
-  }
-  h2 {
+    display: flex;
     flex: 1;
     min-width: 0;
-    padding: 0 12px;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  h2 button {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 40px;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 0 8px;
+    border-radius: var(--corner);
+  }
+  h2 button:hover,
+  h2 button[aria-expanded='true'],
+  header .button[aria-expanded='true'] {
+    background: var(--hover);
+  }
+  h2 span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 16px;
+  }
+  .menu {
+    position: absolute;
+    z-index: 6;
+    top: 54px;
+    right: 10px;
+    width: min(280px, calc(100% - 20px));
+    max-height: calc(100% - 66px);
+    padding: 6px;
+    overflow: hidden auto;
+    background: var(--ticket);
+    border-radius: var(--corner-l);
+    box-shadow: var(--lift);
+    transform-origin: 90% 0;
+    animation: open var(--move);
+  }
+  .menu.files {
+    right: auto;
+    left: 56px;
+    width: min(380px, calc(100% - 66px));
+    transform-origin: 20% 0;
+  }
+  @keyframes open {
+    from {
+      opacity: 0;
+      transform: scale(0.94) translateY(-6px);
+    }
+  }
+  .menu > button,
+  .fit {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: 14px;
     font-weight: 600;
+    text-align: left;
+  }
+  .menu > button:hover,
+  .fit:hover {
+    background: var(--hover);
+  }
+  .on {
+    display: flex;
+    margin-left: auto;
+    color: var(--word);
   }
   header .button[aria-pressed='true'] {
     color: var(--word);
@@ -655,20 +1105,24 @@
   }
   .zoom {
     display: flex;
-    background: var(--ticket);
-    border-radius: var(--corner);
+    align-items: center;
   }
-  .zoom .button {
-    padding: 0 10px;
+  .fit {
+    flex: 1;
   }
   .body {
+    position: absolute;
+    inset: 0;
     display: flex;
-    min-height: 0;
   }
   .side {
     flex: none;
     width: 292px;
-    padding: 0 0 20px 20px;
+    padding: 60px 0 20px 20px;
+    transition: padding var(--move);
+  }
+  .bare .side {
+    padding-top: 12px;
   }
   .view {
     position: relative;
@@ -683,6 +1137,11 @@
     touch-action: pan-x pan-y;
     /* Pages come and go while scrolling. The browser must not move the view to make up for them. */
     overflow-anchor: none;
+    /* The slider does this and shows where it leads. Only pages wider than the window need a bar, to go sideways. */
+    scrollbar-width: none;
+  }
+  .scroll.over {
+    scrollbar-width: auto;
   }
   .scroll:focus-visible {
     outline-offset: -3px;
@@ -694,14 +1153,18 @@
   /* One under the other, so that no message hides the search. */
   .above {
     position: absolute;
-    z-index: 2;
-    top: 4px;
+    z-index: 5;
+    top: 62px;
     left: 24px;
     right: 24px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     pointer-events: none;
+    transition: top var(--move);
+  }
+  .bare .above {
+    top: 10px;
   }
   .above > * {
     pointer-events: auto;
@@ -722,7 +1185,8 @@
     position: absolute;
     left: 12px;
     right: 12px;
-    bottom: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    z-index: 2;
     display: grid;
     justify-items: center;
     gap: 8px;
@@ -734,8 +1198,7 @@
     justify-content: center;
     gap: 8px;
   }
-  .pill,
-  footer {
+  .pill {
     background: var(--bar);
     color: var(--bar-ink);
   }
@@ -775,8 +1238,22 @@
   }
   button.pill:hover,
   button.number:hover,
-  footer button:hover {
+  .pill .button:hover {
     background: var(--bar-hover);
+  }
+  .pill .button {
+    border-radius: 22px;
+  }
+  .pill .number:not(:first-child:last-child) {
+    padding: 0 10px;
+  }
+  .stop {
+    min-height: 32px;
+    margin-left: 8px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    pointer-events: auto;
   }
   .tip {
     margin: 0;
@@ -788,70 +1265,31 @@
     text-align: center;
     text-wrap: balance;
   }
-  footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 4px 6px max(4px, env(safe-area-inset-bottom));
-  }
-  footer button {
-    min-width: 40px;
-    min-height: 44px;
-    padding: 0 10px;
-    border-radius: var(--corner);
-    font-weight: 600;
-  }
-  footer button[aria-pressed='true'] {
-    text-decoration: underline 3px;
-    text-underline-offset: 6px;
-  }
-  footer span {
-    display: flex;
-  }
-  footer .number {
-    padding: 0 8px;
-  }
   [aria-disabled='true'] {
     opacity: 0.5;
   }
-  .narrow {
-    grid-template-rows: 56px minmax(0, 1fr) auto;
-  }
-  .narrow .home-way {
-    margin: 0;
-  }
   .narrow header {
     gap: 0;
-    padding: 0 6px 0 10px;
-  }
-  .narrow h2 {
-    padding: 0 8px;
-  }
-  .narrow header .button {
-    padding: 0 10px;
+    padding: 0 4px;
   }
   .narrow .side {
     position: absolute;
     z-index: 3;
-    inset: 56px 0 52px;
+    inset: 56px 0 0;
     width: auto;
-    padding: 0 8px 8px;
+    padding: 0 8px max(8px, env(safe-area-inset-bottom));
     background: var(--table);
   }
   .narrow .above {
     left: 8px;
     right: 8px;
   }
+  /* On a phone the search takes the place of the bar. */
+  .narrow .above:has(.finder) {
+    top: 6px;
+  }
   .narrow .finder {
     width: 100%;
-  }
-  @media (max-width: 940px) {
-    .reader:not(.narrow) h1 {
-      display: none;
-    }
-    header {
-      padding-left: 20px;
-    }
   }
   /* The pills lie on paper, which can have their own colour there. */
   @media (forced-colors: active) {

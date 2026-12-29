@@ -1,4 +1,5 @@
 import type { Arrived, HostBridge } from './bridge.ts';
+import { sending } from './send.ts';
 
 interface SavePicker {
   showSaveFilePicker?(options: object): Promise<FileSystemFileHandle>;
@@ -72,6 +73,7 @@ const camera = matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoin
 
 export const webHost: HostBridge = {
   kind: 'web',
+  ...sending,
   camera,
   async listen(onFiles, onOver) {
     const carriesFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files');

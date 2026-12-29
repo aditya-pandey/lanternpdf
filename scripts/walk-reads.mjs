@@ -5,7 +5,8 @@ import jpeg from 'jpeg-js';
 
 const samples = 'fixtures/out/samples';
 /** Under the reader lies the table with a switch of its own. */
-const toArrange = (page) => page.locator('.reader .switch').getByText('Arrange').click();
+const toArrange = (page) => page.locator('.reader .arrange').click();
+const fromMenu = async (page, name) => { await button(page, 'More').click(); await page.locator('.menu').getByRole('button', { name, exact: true }).click(); };
 const toRead = (page) => page.locator('.app > header .switch').getByText('Read').click();
 const pick = async (page, names) => {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('ControlOrMeta+o')]);
@@ -56,7 +57,7 @@ export async function reads({ page, problems, context }, { choose, step, said, a
   const line = page.locator('[data-leaf="3"] [data-at]').filter({ hasText: 'The lighthouse stands here' });
   await line.waitFor();
   const [view, at] = [await page.locator('.scroll').boundingBox(), await line.boundingBox()];
-  assert.ok(at.y > view.y && at.y < view.y + 120, `the chapter starts near the top, not ${at.y - view.y} below it`);
+  assert.ok(at.y > view.y && at.y < view.y + 184, `the chapter starts near the top, not ${at.y - view.y} below it`);
   step('a chapter leads to its place on the page');
 
   await find(page, 'LIGHTHOUSE', '2 of 2');
@@ -116,6 +117,10 @@ export async function reads({ page, problems, context }, { choose, step, said, a
   await rested(page);
   await words(page, 8);
   assert.equal(await page.locator('[data-leaf="0"]').count(), 0);
+  // Out from under the bar.
+  await page.mouse.move(640, 400);
+  await page.mouse.wheel(0, -120);
+  await rested(page);
   const last = await page.locator('[data-leaf="8"] [data-at]').filter({ hasText: 'Line 11 of page 9' }).boundingBox();
   await page.keyboard.down('Shift');
   await page.mouse.click(last.x + last.width - 1, last.y + last.height / 2);
@@ -146,7 +151,8 @@ export async function reads({ page, problems, context }, { choose, step, said, a
   step('links inside the file lead there and back, web links open outside, scripts and files do not');
 
   const sheet = async () => page.locator('.leaf').first().boundingBox();
-  await button(page, 'Fit').click();
+  await fromMenu(page, 'Fit to width');
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   assert.ok((await sheet()).width > (await page.locator('.scroll').evaluate((s) => s.clientWidth)) - 60, 'Fit fills the width');
   const crisp = await page.locator('[data-leaf="0"] canvas').first().evaluate((c) => [c.width, Math.round(c.getBoundingClientRect().width * devicePixelRatio)]);
@@ -191,12 +197,12 @@ export async function reads({ page, problems, context }, { choose, step, said, a
   assert.ok(!/harbour|guide/i.test(stored), 'no name of a file is kept');
   step('a file opens again where reading stopped, and its name is not kept');
 
-  await button(page, 'Dark').click();
+  await fromMenu(page, 'Dark pages');
   await page.waitForTimeout(400);
   await drawn(page, 6);
   const leaf = await page.locator('[data-leaf="6"]').boundingBox();
   assert.ok((await ink(page, { x: leaf.x + 10, y: leaf.y + 10, width: 60, height: 40 })) > 0.99, 'the paper is dark');
-  await button(page, 'Dark').click();
+  await fromMenu(page, 'Dark pages');
   await page.waitForTimeout(300);
   assert.equal(await ink(page, { x: leaf.x + 10, y: leaf.y + 10, width: 60, height: 40 }), 0);
   step('dark pages come and go');
@@ -391,7 +397,7 @@ export async function readsBusy({ page, problems, context }, { step, settled, ac
   await page.mouse.down();
   const view = await page.locator('.scroll').boundingBox();
   await page.mouse.move(second.x + 200, view.y + view.height + 30, { steps: 5 });
-  await page.waitForFunction(() => /^Page [5-9] /.test(document.querySelector('button.number').textContent.trim()));
+  await page.waitForFunction(() => /^[5-9] /.test(document.querySelector('button.number').textContent.trim()));
   await page.mouse.up();
   await page.waitForTimeout(300);
   const far = await copied(page);
@@ -444,7 +450,7 @@ export async function readsBusy({ page, problems, context }, { step, settled, ac
 
   // A file from outside while Arrange is still busy.
   await page.evaluate((all) => {
-    [...document.querySelectorAll('.reader .switch *')].find((b) => b.textContent.trim() === 'Arrange' && !b.children.length).click();
+    document.querySelector('.reader .arrange').click();
     window.launch(all);
   }, given(['Turned pages.pdf']));
   await pill(page, '1 of 6');
@@ -536,7 +542,8 @@ export async function readsBusy({ page, problems, context }, { step, settled, ac
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-leaf="8"]').evaluate((l) => l.getBoundingClientRect().width), wide, 'the page being read keeps its size');
   assert.equal(await page.locator('nav .page').first().locator('.mark').count(), 0);
-  await button(page, 'Fit').click();
+  await fromMenu(page, 'Fit to width');
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   await pill(page, '9 of 11');
   step('boxes are part of the picture everywhere, and other pages change neither place nor size');
@@ -560,7 +567,7 @@ export async function readsBusy({ page, problems, context }, { step, settled, ac
   const [low, middle] = [await page.locator('[data-leaf="2"]').boundingBox(), await page.locator('.scroll').boundingBox()];
   await page.mouse.move(low.x + 200, middle.y + middle.height - 60);
   await page.mouse.down();
-  for (let i = 0; i < 60 && (await page.locator('button.number').textContent()).includes('Page 3'); i++) { await page.mouse.move(low.x + 210, middle.y - 10 + (i % 2)); await page.waitForTimeout(40); }
+  for (let i = 0; i < 60 && (await page.locator('button.number').textContent()).startsWith('3 '); i++) { await page.mouse.move(low.x + 210, middle.y - 10 + (i % 2)); await page.waitForTimeout(40); }
   await page.mouse.up();
   await page.waitForTimeout(150);
   assert.equal(await copied(page), '');
@@ -685,6 +692,10 @@ export async function readsTouch({ context, page, problems }, { step }) {
   assert.ok((await page.locator('.leaf').first().evaluate((l) => l.getBoundingClientRect().width)) > before * 2.5, 'two fingers enlarge');
   step('reading by touch: scroll and pinch');
 
+  // The bars have gone while the finger scrolled. One tap on the page brings them back.
+  await page.touchscreen.tap(200, 400);
+  await page.waitForFunction(() => !document.querySelector('.reader.bare'));
+  await page.waitForTimeout(300);
   await button(page, 'Contents').click();
   await page.getByRole('button', { name: /^Leaving/ }).click();
   await pill(page, '5 of 9');
@@ -699,7 +710,7 @@ export async function readsTouch({ context, page, problems }, { step }) {
   await page.setViewportSize({ width, height });
   await page.waitForTimeout(200);
   await page.keyboard.press('Escape');
-  for (const name of ['Contents', 'Dark', 'Search', 'Home']) {
+  for (const name of ['Contents', 'More', 'Search', 'Home']) {
     const box = await button(page, name).boundingBox();
     assert.ok(box.height >= 43.5 && box.width >= 40, `${name} is large enough for a finger`);
   }

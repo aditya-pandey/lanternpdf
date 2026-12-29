@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { Arrived, HostBridge } from './bridge.ts';
+import { sending } from './send.ts';
 
 export interface Entry {
   path: string;
@@ -18,6 +19,8 @@ export const toArrived = ({ path, name, refused }: Entry): Arrived => ({
 
 export const tauriHost: HostBridge = {
   kind: 'native',
+  ...sending,
+  printPages: () => invoke('print_pages'),
   camera: false,
   async listen(onFiles, onOver) {
     const drain = async () => {

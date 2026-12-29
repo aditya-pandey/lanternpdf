@@ -747,6 +747,22 @@ final class Files {
                     share(lent(about));
                     answer(ask, null);
                     break;
+                case "share words":
+                    activity.startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, about.getString("words")), null));
+                    answer(ask, null);
+                    break;
+                case "print": {
+                    Uri one = lent(about).get(0);
+                    activity.runOnUiThread(() -> {
+                        try {
+                            Printing.start(activity, one);
+                            answer(ask, null);
+                        } catch (RuntimeException e) {
+                            fail(ask, "This phone could not start printing.");
+                        }
+                    });
+                    break;
+                }
                 case "open":
                     openLink(Uri.parse(about.getString("url")), () -> answer(ask, null), () -> fail(ask, "This phone has no app for that."));
                     break;

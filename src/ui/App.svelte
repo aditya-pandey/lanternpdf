@@ -31,6 +31,10 @@
   /** Judged by the table itself, because the ticket beside it takes a share of the window. */
   const narrow = $derived(room < 560);
   const empty = $derived(!desk.table.sources.length);
+  // Full screen stays from one file to the next, and ends with the last one.
+  $effect(() => {
+    if (!desk.book && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  });
   const home = $derived(ready && (empty || desk.atHome) && !desk.book && !desk.scanning);
   /** Something lies over the table and takes the whole window. */
   const covered = $derived(!!desk.book || !!desk.scanning || (home && !empty));
@@ -341,7 +345,8 @@
   .scanner {
     display: contents;
   }
-  .app:has(> :global(.home[inert])) > :global(:not(.home)) {
+  /* A file that is read is on top, and can be used from its first moment. */
+  .app:has(> :global(.home[inert])) > :global(:not(.home, .reader)) {
     pointer-events: none;
   }
   .app > :global(aside) {

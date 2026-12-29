@@ -128,6 +128,7 @@
   /** What is found and chosen at once shows as chosen. Both colours together would hide the letters. */
   const free = ({ from, to }: { from: number; to: number }) => (held ? [[from, Math.min(to, held[0])], [Math.max(from, held[1]), to]] : [[from, to]]).filter(([a, b]) => a! < b!) as [number, number][];
   const now = $derived(book.hits[book.nth]);
+  const marked = $derived(book.file ? book.marked.filter((m) => m.index === leaf.index) : []);
   const chosen = $derived(held && words ? rectsOf(words, held[0], held[1]) : []);
 </script>
 
@@ -157,6 +158,14 @@
       style:width={share(part?.width ?? 0)}
       style:height={share(part?.height ?? 0)}
     ></canvas>
+    {#if marked.length}
+      <div class="points marked" style:transform="scale({scale})">
+        {#each marked as one (one.id)}{#each one.areas as [x, y, width, height]}<i class={one.colour} style:left="{x}px" style:top="{y}px" style:width="{width}px" style:height="{height}px"></i>{/each}{/each}
+      </div>
+      <div class="points" style:transform="scale({scale})">
+        {#each marked.filter((m) => m.note) as one (one.id)}{const [x, y, width] = $derived(one.areas.at(-1)!)}<i class="noted" style:left="{x + width}px" style:top="{y}px"></i>{/each}
+      </div>
+    {/if}
     {#if words}
       {#if hits.length}
         <div class="points hits" style:transform="scale({scale})">
@@ -262,6 +271,7 @@
   }
   /* These tint the picture under them, so the letters stay readable. */
   .hits,
+  .marked,
   .chosen {
     mix-blend-mode: multiply;
   }
@@ -271,7 +281,29 @@
   .chosen i {
     background: var(--held);
   }
-  .dark .hits {
+  .yellow {
+    background: var(--mark-yellow);
+  }
+  .green {
+    background: var(--mark-green);
+  }
+  .pink {
+    background: var(--mark-pink);
+  }
+  .blue {
+    background: var(--mark-blue);
+  }
+  /* A mark with something written on it. */
+  .noted {
+    width: 7px;
+    height: 7px;
+    margin: -3px 0 0 -2px;
+    border-radius: 50% 50% 50% 0;
+    background: var(--violet-ring);
+    outline: 1px solid var(--paper);
+  }
+  .dark .hits,
+  .dark .marked {
     mix-blend-mode: difference;
   }
   .dark .chosen {

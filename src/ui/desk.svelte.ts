@@ -112,6 +112,10 @@ export class Desk {
   book = $state.raw<Book | null>(null);
   /** A locked file waits for its password. */
   asking = $state.raw<{ name: string; wrong: boolean; busy: boolean } | null>(null);
+  /** Where on the screen the next file was pressed, so that it can grow from there. */
+  origin: DOMRect | null = null;
+  /** It was chosen while another one was being read. */
+  beside = false;
   /** The file that is about to be read. */
   fetching = $state<string | null>(null);
   /** The file being read is on its way to the table. */
@@ -350,7 +354,7 @@ export class Desk {
         const opened = await this.pages.remote.open(id, photo ? given : await this.hold(id, given), photo);
         this.pdfs.set(id, photo ? await this.hold(id, opened.pdf) : opened.pdf);
         sources.push({ id, name: file.name, bytes: opened.pdf.size, pages: opened.pages, facts: opened.facts });
-        if (!photo) void this.remember(file.name, given, opened.pages.length);
+        if (!photo && !file.known) void this.remember(file.name, given, opened.pages.length);
         pages.push(...opened.pages.map((_, index): PageItem => ({ kind: 'page', id: newId('p'), source: id, index, turn: 0, marks: [] })));
       } catch (error) {
         const locked = (error as { reason?: string } | undefined)?.reason === 'password';
@@ -557,7 +561,8 @@ export class Desk {
     }
     await this.lookBack();
   }
-  async openRecent({ print, name }: Recent): Promise<void> {
+  async openRecent({ print, name }: Recent, from: DOMRect | null = null): Promise<void> {
+    this.origin = from;
     const pdf = await recentFile(print).catch(() => undefined);
     if (pdf) return this.read({ name, read: async () => pdf });
     this.tell(`${name}: its copy is no longer on this device. Choose the file again.`);
@@ -585,7 +590,7 @@ export class Desk {
     }
     this.arranging = true;
     try {
-      const first = await this.add([{ name: file.name, read: async () => file.pdf }], null, true);
+      const first = await this.add([{ name: file.name, known: true, read: async () => (await book.out()).pdf }], null, true);
       // Somebody opened another file in the meantime. That one is being read now.
       if (!first || this.book !== book) return null;
       // Only the reader closes. A file that is still opening goes on.

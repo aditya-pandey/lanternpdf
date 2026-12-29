@@ -126,6 +126,7 @@ The app is the logo at work. `brand/DESIGN.md` has the whole system, `src/ui/tok
 - The loupe works out by geometry which box a press means (`boxAt`). Boxes on neighbouring lines are closer together than a finger is wide.
 - The bar for lifted pages can come up under the pointer. `Hand.svelte` ignores the second click of a double click.
 - Vite allows one preview server per project at a time, so never run two walks at once.
+- The bars of the reader lie over the pages (`LEAD` in `Reader.svelte`). Whoever moves the scroll from code calls `moved()` afterwards, not `look()`. Otherwise the app's own jump counts as somebody reading on, and the bars go away.
 - In the reader, set the height of the long sheet before its scroll position. A sheet that is still short stops the scroll at 0, and 0 then becomes the place where reading stopped.
 - A tint with `mix-blend-mode` only reaches the picture when its own layer lies beside the canvas. A parent with a transform or a z-index cuts it off, and the words are painted over.
 - Chosen letters are kept by page and letter (`ends` in `Reader.svelte`), not by the browser, because pages leave the document while scrolling. The browser's own selection only mirrors them, for its menu.

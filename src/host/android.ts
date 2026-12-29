@@ -83,7 +83,7 @@ async function lend({ name, file }: Finished): Promise<string> {
   return ask<string>('finish', { draft, size: file.size });
 }
 /** From here on Android does the rest alone, even when it has to close the page meanwhile. */
-async function pass<T>(what: 'save' | 'share', finished: Finished[]): Promise<T> {
+async function pass<T>(what: 'save' | 'share' | 'print', finished: Finished[]): Promise<T> {
   const files: string[] = [];
   try {
     for (const one of finished) files.push(await lend(one));
@@ -104,7 +104,9 @@ function followColours(): void {
   };
   /** Near the side, where nothing but the ground of a view lies. */
   const at = (y: number) => {
-    for (let one = document.elementFromPoint(3, y); one; one = one.parentElement) {
+    const there = document.elementFromPoint(3, y);
+    // Enlarged pages slide under the edge while somebody reads. The strips keep the colour of the desk.
+    for (let one = there?.closest('.reader') ?? there; one; one = one.parentElement) {
       const style = getComputedStyle(one);
       // Where a view paints its ground as a picture, it names the colour.
       const colour = solid(style.backgroundColor) ?? solid(style.getPropertyValue('--ground').trim() || 'transparent');
@@ -164,4 +166,7 @@ export const androidHost: HostBridge = {
   save: (name, file) => pass('save', [{ name, file }]),
   saveAll: (files) => pass('save', files),
   share: (files) => pass('share', files),
+  send: (name, file) => pass('share', [{ name, file }]),
+  sendWords: (words) => ask('share words', { words }),
+  printFile: (name, file) => pass('print', [{ name, file }]),
 };
