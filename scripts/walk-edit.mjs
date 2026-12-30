@@ -1,7 +1,8 @@
 // Changing the text of a PDF: writing, choosing, taking away, back and forth, downloading, and finding it all again. Run by `walk.mjs`.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { degrees, PDFDocument, PDFName, rgb, StandardFonts } from '@cantoo/pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
+import { offer, stamped } from '../fixtures/to-edit.mjs';
 
 const samples = 'fixtures/out/samples';
 const shots = process.env.WALK_SHOT ? 'fixtures/out/walk' : null;
@@ -287,21 +288,10 @@ export async function editsTouch({ context, page, problems }, { step }) {
   await context.close();
 }
 
-/** A letter in Cambria that brings no letters of its own, as some programs write it. */
-async function named() {
-  const path = 'fixtures/out/Offer in Cambria.pdf';
-  const pdf = await PDFDocument.create();
-  const page = pdf.addPage([595, 842]);
-  const font = pdf.context.register(pdf.context.obj({ Type: 'Font', Subtype: 'TrueType', BaseFont: 'Cambria', Encoding: 'WinAnsiEncoding', FirstChar: 32, LastChar: 126, Widths: Array.from({ length: 95 }, () => 520) }));
-  page.node.set(PDFName.of('Resources'), pdf.context.obj({ Font: { F: font } }));
-  page.node.set(PDFName.of('Contents'), pdf.context.register(pdf.context.stream('BT /F 16 Tf 60 740 Td (Offer for the boat) Tj 0 -40 Td (Price 4500) Tj 0 -40 Td (Paid by the end of May) Tj ET')));
-  writeFileSync(path, await pdf.save());
-  return path;
-}
 /** Free fonts come from the web when a letter is needed, one by one, and then stay on the device. Goes before the server does. */
 export async function editsFree({ context, page, problems }, { step, out }) {
   page.setDefaultTimeout(8000);
-  const path = await named();
+  const path = await offer();
   const came = [];
   context.on('response', (r) => /\.ttf$/.test(r.url()) && !r.fromServiceWorker() && came.push(r.url().match(/([A-Z]\w+-[A-Z]\w+)-/)[1]));
   const stored = () => page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat().filter((u) => u.endsWith('.ttf')).map((u) => u.match(/([A-Z]\w+-[A-Z]\w+)-/)[1]).sort());
@@ -353,15 +343,6 @@ export async function editsFree({ context, page, problems }, { step, out }) {
   await context.close();
 }
 
-/** A paper with a watermark over each page, as online tools make them. */
-async function stamped() {
-  const path = 'fixtures/out/Lease with watermark.pdf';
-  const pdf = await PDFDocument.load(readFileSync(`${samples}/Lease agreement.pdf`));
-  const font = await pdf.embedFont(StandardFonts.HelveticaBold);
-  for (const page of pdf.getPages()) page.drawText('SAMPLE COPY', { x: page.getWidth() * 0.18, y: page.getHeight() * 0.25, size: 62, font, rotate: degrees(50), opacity: 0.25, color: rgb(0.8, 0.1, 0.1) });
-  writeFileSync(path, await pdf.save());
-  return { path, count: pdf.getPageCount() };
-}
 const open = async (page, tap = false) => {
   await button(page, 'More')[tap ? 'tap' : 'click']();
   await page.locator('.menu').getByRole('button', { name: 'Remove watermark', exact: true })[tap ? 'tap' : 'click']();
@@ -439,7 +420,7 @@ export async function water({ context, page, problems }, { step, out }) {
 
 export async function waterTouch({ context, page, problems }, { step }) {
   page.setDefaultTimeout(8000);
-  const { path, count } = await stamped();
+  const { path, count } = await stamped('fixtures/out/samples');
   await button(page, 'Choose files').waitFor();
   await pick(page, path);
   await open(page, true);

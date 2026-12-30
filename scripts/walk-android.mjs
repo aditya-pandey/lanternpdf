@@ -1,5 +1,5 @@
 // Walks through the Android app on a virtual or a real phone, together with a second app that shares files both ways:
-//   npm run android -- --test && node scripts/walk-android.mjs [opener] [in] [out] [cloud] [guard] [scan] [life]
+//   npm run android -- --test && node scripts/walk-android.mjs [opener] [in] [out] [cloud] [guard] [edit] [scan] [life]
 // It needs a phone that `adb devices` shows. On a real one it only adds and removes the two test apps and files called "LPwalk ...".
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -9,6 +9,7 @@ import * as phone from './phone.mjs';
 import { pack, sign, testKey } from './android-tools.mjs';
 import { shoot } from '../fixtures/photos.ts';
 import { asJpeg } from '../fixtures/scans.ts';
+import { offer, stamped } from '../fixtures/to-edit.mjs';
 
 const { adb, app, shell, sleep, until } = phone;
 const wanted = process.argv.slice(2);
@@ -322,6 +323,126 @@ const parts = {
       must(wide <= room, `${wide} of ${room}`);
       return `${room} wide`;
     });
+  },
+
+  async edit() {
+    /** Chosen on the phone, like any file in Downloads. */
+    const choose = async (path, name) => {
+      adb('push', path, `/sdcard/Download/${name}`);
+      shell(`content call --uri content://media/ --method scan_file --arg '/sdcard/Download/${name}'`);
+      await fresh();
+      await press('Choose files');
+      await phone.tap(name);
+      await page.waitForSelector('.reader .leaf.drawn');
+      await sleep(500);
+    };
+    const pick = async (name) => { await press('More'); await page.locator('.menu').getByRole('button', { name, exact: true }).click(); };
+    const save = async (name) => {
+      await pick('Download');
+      await phone.tap(/^save$/i);
+      await until('the app', ours);
+      const file = await until('the finished file', () => { const all = phone.bytes(`/sdcard/Download/${name}`); return /%%EOF\s*$/.test(all.subarray(-8).toString()) && all; });
+      writeFileSync(`${out}/${name}`, file);
+      return file;
+    };
+    /** Everything written in a PDF, as Apple reads it. */
+    const words = (name) => {
+      writeFileSync(`${out}/words.swift`, `import PDFKit
+        print(PDFDocument(url: URL(fileURLWithPath: CommandLine.arguments[1]))!.string!)`);
+      return execFileSync('swift', [`${out}/words.swift`, `${out}/${name}`], { encoding: 'utf8' });
+    };
+    /** A virtual phone takes the Mac's keyboard for one of its own, and would show none on the glass. */
+    const glassKeys = shell('settings get secure show_ime_with_hard_keyboard').trim();
+    shell('settings put secure show_ime_with_hard_keyboard 1');
+    /** A tap on the very last letter of a line, on the glass. */
+    const tapEnd = async (line) => {
+      const box = await line.boundingBox();
+      const [dots, high] = await page.evaluate(() => [devicePixelRatio, innerHeight]);
+      const view = phone.screen().filter((n) => n.from === app).map((n) => n.box).find(([, a, , b]) => Math.abs(b - a - high * dots) < 4);
+      phone.tapAt(Math.round((box.x + box.width - 2) * dots + (view?.[0] ?? 0)), Math.round((box.y + box.height / 2) * dots + (view?.[1] ?? 0)));
+      await page.locator('.line.open').waitFor();
+    };
+    /** What is left of the page once the keyboard is up, and where the open line ends in it. */
+    const overKeyboard = async (tall) => {
+      await until('the keyboard', async () => (await page.evaluate(() => visualViewport.height)) < tall - 150);
+      await sleep(900);
+      const [top, bottom, room] = await page.evaluate(() => { const r = document.querySelector('.line.open').getBoundingClientRect(); return [r.top, r.bottom, visualViewport.height]; });
+      must(top > 0 && bottom < room, `the line lies at ${top} to ${bottom}, and the keyboard begins at ${room}`);
+      return `ends at ${Math.round(bottom)}, keyboard at ${Math.round(room)}, ${Math.round(tall)} without it`;
+    };
+
+    await check('a tap on a line opens it, and it stays in sight over the keyboard while it is written', async () => {
+      await choose(await offer(out), 'LPwalk offer.pdf');
+      await pick('Edit text');
+      const line = page.locator('.line[aria-label*="Paid"]').first();
+      await line.waitFor();
+      const tall = await page.evaluate(() => visualViewport.height);
+      await tapEnd(line);
+      await overKeyboard(tall);
+      shell('input keyevent KEYCODE_MOVE_END');
+      shell('input text "%sor%sJune"');
+      await until('the words', async () => (await page.locator('.field').inputValue()).endsWith('May or June'));
+      await sleep(900);
+      writeFileSync(`${out}/edit-keyboard.png`, phone.picture());
+    });
+    await check('letters that the font does not have come from a free font inside the app', async () => {
+      await page.keyboard.insertText(' \u0159 \u20b9');
+      const note = await until('the note', async () => (await page.locator('.note').allInnerTexts()).find((n) => /Some letters come from/.test(n)));
+      await sleep(900);
+      writeFileSync(`${out}/edit-free.png`, phone.picture());
+      return note.replaceAll('\n', ' ');
+    });
+    await check('the changed file is saved on the phone, and the one it came from stays as it was', async () => {
+      const before = sum(phone.bytes('/sdcard/Download/LPwalk offer.pdf'));
+      await press('Done');
+      await sleep(500);
+      await save('LPwalk offer edited.pdf');
+      must(words('LPwalk offer edited.pdf').includes('Paid by the end of May or June \u0159 \u20b9'), `it says ${words('LPwalk offer edited.pdf')}`);
+      same(sum(phone.bytes('/sdcard/Download/LPwalk offer.pdf')), before, 'the file it came from');
+      same(await problems(), [], 'faults');
+    });
+    await check('the change is still there after Android ended the app', async () => {
+      shell('input keyevent KEYCODE_HOME');
+      await until('the phone', () => !ours());
+      await phone.kill();
+      await open();
+      // It comes back to the file that was open.
+      await page.waitForSelector('.reader .leaf.drawn');
+      await pick('Edit text');
+      await page.locator('.line[aria-label*="or June"]').first().waitFor();
+      await press('Done');
+    });
+    await check('the lowest line on the screen moves up over the keyboard too', async () => {
+      await choose('fixtures/out/samples/Lease agreement.pdf', 'LPwalk low.pdf');
+      await pick('Edit text');
+      await page.locator('.line').first().waitFor();
+      await sleep(600);
+      const tall = await page.evaluate(() => visualViewport.height);
+      const bar = (await page.getByRole('button', { name: 'Done', exact: true }).boundingBox()).y;
+      const all = await page.locator('.line:not(.stuck)').evaluateAll((lines, bar) => lines.map((l, i) => [i, l.getBoundingClientRect().bottom]).filter(([, b]) => b < bar - 20).sort((a, b) => b[1] - a[1]), bar);
+      must(all[0][1] > tall * 0.6, `nothing is written low on the screen: ${all[0]}`);
+      await tapEnd(page.locator('.line:not(.stuck)').nth(all[0][0]));
+      const said = await overKeyboard(tall);
+      writeFileSync(`${out}/edit-low.png`, phone.picture());
+      await press('Done');
+      return `from ${Math.round(all[0][1])}: ${said}`;
+    });
+    await check('a watermark comes off every page, and is not in the saved file', async () => {
+      const { path, count } = await stamped(out);
+      await choose(path, 'LPwalk lease.pdf');
+      await pick('Remove watermark');
+      await page.getByRole('button', { name: 'Remove \u201cSAMPLE COPY\u201d' }).click();
+      await page.locator('.note', { hasText: `Removed from ${count} pages.` }).waitFor();
+      await sleep(600);
+      writeFileSync(`${out}/edit-water.png`, phone.picture());
+      await press('Done');
+      await save('LPwalk lease edited.pdf');
+      const text = words('LPwalk lease edited.pdf');
+      must(!text.includes('SAMPLE COPY') && text.length > 200, text.slice(0, 200));
+      return `${count} pages`;
+    });
+    if (glassKeys === 'null') shell('settings delete secure show_ime_with_hard_keyboard');
+    else shell(`settings put secure show_ime_with_hard_keyboard ${glassKeys}`);
   },
 
   /** Only on a virtual phone, because afterwards the window for files is as new. */
@@ -703,6 +824,8 @@ const parts = {
       await page.getByRole('button', { name: /^Page 3 of/ }).waitFor();
       shell('input keyevent KEYCODE_HOME');
       await until('the phone', () => !ours());
+      // WebView writes down what a page keeps about a second later. Android itself never ends an app that soon.
+      await sleep(2000);
       await phone.kill();
       // As from the list of recent apps: the same task, with what it had stored.
       shell(`am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ${phone.activity}`);

@@ -154,5 +154,10 @@ __attribute__((constructor)) static void begin(void) {
     op.showsProgressPanel = NO;
     return op;
   }));
+  // The window for saving is answered at once, with the name it suggests.
+  replace(NSSavePanel.class, @selector(runModal), ^NSModalResponse(id s) { return NSModalResponseOK; });
+  replace(NSSavePanel.class, @selector(beginWithCompletionHandler:), ^(id s, void (^done)(NSModalResponse)) { done(NSModalResponseOK); });
+  replace(NSSavePanel.class, @selector(beginSheetModalForWindow:completionHandler:), ^(id s, NSWindow *w, void (^done)(NSModalResponse)) { done(NSModalResponseOK); });
+  replace(NSSavePanel.class, @selector(URL), ^NSURL *(NSSavePanel *s) { return [NSURL fileURLWithPath:[[folder stringByAppendingString:@"/../saved/"].stringByStandardizingPath stringByAppendingPathComponent:s.nameFieldStringValue]]; });
   dispatch_async(dispatch_get_main_queue(), ^{ look(); });
 }

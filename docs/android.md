@@ -82,11 +82,11 @@ Google wants to know who makes the apps that people install from outside its sto
 
 ## Check it
 
-`node scripts/walk-android.mjs` uses the app on a phone the way a person does, together with a second app that shares files both ways. Build the test app first. It takes about ten minutes. Name one or more of `opener`, `in`, `out`, `cloud`, `reader`, `guard`, `scan` and `life` to walk only those.
+`node scripts/walk-android.mjs` uses the app on a phone the way a person does, together with a second app that shares files both ways. Build the test app first. It takes about ten minutes. Name one or more of `opener`, `in`, `out`, `cloud`, `reader`, `edit`, `guard`, `scan` and `life` to walk only those.
 
 It uses the phone that `adb devices` calls `emulator-5554`, or the one in `LANTERN_PDF_PHONE`. It touches only the two test apps and files called "LPwalk …".
 
-A virtual phone needs `adb` as well, and two more files from dl.google.com/android/repository: `emulator-darwin_aarch64-16970787.zip` and `sys-img/android/arm64-v8a-36_r02.zip`. The last one, plain Android 16, has WebView 133, the oldest that the app accepts. So a walk there also proves that the oldest one works. For `scan`, start it with a picture of a paper on a darker ground in front of its camera: `-camera-back imagefile:paper.png`.
+A virtual phone needs `adb` as well, and two more files from dl.google.com/android/repository: `emulator-darwin_aarch64-16970787.zip` and `sys-img/android/arm64-v8a-36_r02.zip`. The last one, plain Android 16, has WebView 133, the oldest that the app accepts. So a walk there also proves that the oldest one works. For `scan`, start it with a picture of a paper on a darker ground in front of its camera: `-camera-back imagefile:paper.png`. The camera sees only the left middle of an upright picture, so the paper has to lie there, whole.
 
 ## What it cannot do
 

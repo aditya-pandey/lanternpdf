@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
+import { offer, stamped } from '../fixtures/to-edit.mjs';
 
 const id = 'app.lanternpdf.opentest';
 const out = resolve('fixtures/out/open');
@@ -94,6 +95,7 @@ const strange = `${out}/notes.txt`;
 const broken = `${out}/broken.pdf`;
 const folder = `${out}/Receipts`;
 mkdirSync(folder);
+mkdirSync(`${out}/saved`);
 copyFileSync(`${samples}/Site plans.pdf`, odd);
 writeFileSync(strange, 'words');
 writeFileSync(broken, 'not a pdf at all');
@@ -105,16 +107,20 @@ try {
     assert.equal(sh('plutil', '-extract', 'CFBundleIdentifier', 'raw', `${app}/Contents/Info.plist`).trim(), 'app.lanternpdf.desktop');
   });
 
-  await step('macOS offers the app for PDF, JPEG and PNG, and it is not the one that opens them on a double click', () => {
+  await step('macOS offers the app for PDF, JPEG and PNG, and what opens them on a double click stays what it was', () => {
     if (/^(\/private)?\/tmp\//.test(app)) return 'not checked: macOS never offers an app from a temporary folder';
-    // macOS learns of an app when somebody first sees it in Finder. A fresh build has not been seen yet.
-    sh(lsregister, app);
     writeFileSync(`${out}/who.swift`, `import AppKit; import UniformTypeIdentifiers
       let ws = NSWorkspace.shared
-      for t in [UTType.pdf, .jpeg, .png] { print(ws.urlsForApplications(toOpen: t).contains { $0.path == CommandLine.arguments[1] }, ws.urlForApplication(toOpen: t)?.lastPathComponent ?? "none") }`);
-    const all = sh('swift', `${out}/who.swift`, app).trim().split('\n');
-    assert.ok(all.every((l) => l.startsWith('true ') && !l.includes('Lantern PDF')), all.join('; '));
-    return `these stay: ${all.map((l) => l.slice(5)).join(', ')}`;
+      for t in [UTType.pdf, .jpeg, .png] { print(ws.urlsForApplications(toOpen: t).contains { $0.path == CommandLine.arguments[1] }, ws.urlForApplication(toOpen: t)?.path ?? "none") }`);
+    const who = () => sh('swift', `${out}/who.swift`, app).trim().split('\n').map((l) => [l.startsWith('true '), l.slice(l.indexOf(' ') + 1)]);
+    const before = who();
+    // macOS learns of an app when somebody first sees it in Finder. A fresh build has not been seen yet.
+    sh(lsregister, app);
+    const all = who();
+    assert.ok(all.every(([offered]) => offered), JSON.stringify(all));
+    assert.deepEqual(all.map(([, path]) => path), before.map(([, path]) => path));
+    assert.ok(all.every(([, path]) => path !== app), 'the build itself opens them');
+    return `these stay: ${all.map(([, path]) => path.split('/').at(-1)).join(', ')}`;
   });
 
   await step('Open with starts the app with four files, in order, and names the one it cannot take', async () => {
@@ -152,6 +158,65 @@ try {
     assert.deepEqual(await js(`return [...document.querySelectorAll('.reader .tip')].map((e) => e.textContent)`), []);
     await close();
     return 'a sheet: fixtures/out/mac-printed.png';
+  });
+
+  const words = (path) => {
+    writeFileSync(`${out}/words.swift`, `import PDFKit
+      print(PDFDocument(url: URL(fileURLWithPath: CommandLine.arguments[1]))!.string!)`);
+    return sh('swift', `${out}/words.swift`, path);
+  };
+  const saved = async (name) => {
+    await press('More');
+    await press('Download');
+    await until('the finished file', () => existsSync(`${out}/saved/${name}`), Boolean);
+    await wait(300);
+    return `${out}/saved/${name}`;
+  };
+
+  await step('a line is changed in place, with letters its font does not have, and saved', async () => {
+    const path = await offer(out);
+    const before = readFileSync(path).toString('base64');
+    open([path]);
+    await reads('Offer in Cambria.pdf');
+    if (!(await js(`const b = [...document.querySelectorAll('.reader button')].find((b) => b.getAttribute('aria-label') === 'Edit text'); b?.click(); return !!b`))) { await press('More'); await press('Edit text'); }
+    await until('the lines', () => js(`return !!document.querySelector('.line[aria-label*="Price"]')`), Boolean);
+    await js(`const r = document.querySelector('.line[aria-label*="Price"]').getBoundingClientRect();
+      const at = { bubbles: true, cancelable: true, clientX: r.right - 2, clientY: r.y + r.height / 2, button: 0, detail: 1, pointerId: 1, isPrimary: true, pointerType: 'mouse' };
+      const under = document.elementFromPoint(at.clientX, at.clientY);
+      under.dispatchEvent(new PointerEvent('pointerdown', at)); under.dispatchEvent(new MouseEvent('mousedown', at));
+      window.dispatchEvent(new MouseEvent('mouseup', at)); under.dispatchEvent(new MouseEvent('click', at));`);
+    await until('the cursor', () => js(`return !!document.querySelector('.line.open') && !!document.querySelector('.field')`), Boolean);
+    await js(`const f = document.querySelector('.field'); f.focus(); f.setSelectionRange(f.value.length, f.value.length)`);
+    for (const letter of ' \u0159 \u20b9 9') { await js(`document.execCommand('insertText', false, ${JSON.stringify(letter)})`); await wait(60); }
+    await until('the new words', () => js(`return document.querySelector('.line.open')?.getAttribute('aria-label') ?? document.querySelector('.field')?.value`), (now) => /4500 \u0159 \u20b9 9/.test(now ?? ''));
+    await wait(1200);
+    const note = await js(`return [...document.querySelectorAll('.note')].map((n) => n.textContent.trim()).join(' ')`);
+    await ask({ do: 'picture', to: `${out}/../mac-edit.png` });
+    await press('Done');
+    await wait(500);
+    const file = await saved('Offer in Cambria edited.pdf');
+    assert.match(words(file), /Price 4500 \u0159 \u20b9 9/);
+    copyFileSync(file, `${out}/../mac-edited.pdf`);
+    assert.equal(readFileSync(path).toString('base64'), before, 'the file itself changed');
+    await close();
+    return note;
+  });
+
+  await step('a watermark comes off every page, and is not in the saved file', async () => {
+    const { path, count } = await stamped(out);
+    assert.match(words(path), /SAMPLE COPY/);
+    open([path]);
+    await reads('Lease with watermark.pdf');
+    await press('More');
+    await press('Remove watermark');
+    await until('the watermark', () => js(`return !!document.querySelector('section[aria-label="Watermarks"] li')`), Boolean);
+    await press('Remove \u201cSAMPLE COPY\u201d');
+    await until('it to go', () => js(`return [...document.querySelectorAll('.note')].map((n) => n.textContent).join(' ')`), (now) => now.includes(`Removed from ${count} pages.`));
+    await press('Done');
+    const text = words(await saved('Lease with watermark edited.pdf'));
+    assert.ok(!text.includes('SAMPLE COPY') && text.length > 200, text.slice(0, 200));
+    await close();
+    return `${count} pages`;
   });
 
   await step('a photo opened while the app runs is shown on the table', async () => {
