@@ -84,7 +84,7 @@
     align-items: center;
     gap: 8px;
     padding: 4px 4px 4px 12px;
-    border-radius: var(--corner-s);
+    border-radius: var(--corner);
   }
   .what {
     flex: 1;
@@ -101,7 +101,6 @@
     align-items: center;
     gap: 6px;
     min-height: 44px;
-    border-radius: 22px;
     font-weight: 600;
   }
   .take {

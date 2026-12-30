@@ -46,6 +46,8 @@
   /** The page before it was turned here. Everything on it lies in this measure. */
   const upright = $derived(sideways ? { width: height, height: width } : { width, height });
   const scale = $derived(upright.width / leaf.upright.width);
+  /** The size of the page in points. */
+  const { width: broad, height: tall } = leaf.upright;
 
   // The picture. While another size is being drawn, the last one is stretched.
 
@@ -170,7 +172,7 @@
       style:height={share(part?.height ?? 0)}
     ></canvas>
     {#if marked.length}
-      <div class="points marked" style:transform="scale({scale})">
+      <div class="points marked" style:width="{broad}px" style:height="{tall}px" style:transform="scale({scale})">
         {#each marked as one (one.id)}{#each one.areas as [x, y, width, height]}<i class={one.colour} style:left="{x}px" style:top="{y}px" style:width="{width}px" style:height="{height}px"></i>{/each}{/each}
       </div>
       <div class="points" style:transform="scale({scale})">
@@ -179,12 +181,12 @@
     {/if}
     {#if words}
       {#if hits.length}
-        <div class="points hits" style:transform="scale({scale})">
+        <div class="points hits" style:width="{broad}px" style:height="{tall}px" style:transform="scale({scale})">
           {#each hits as hit (hit.from)}{#each free(hit) as [from, to]}{#each rectsOf(words, from, to) as rect}{@render area(rect, 'hit')}{/each}{/each}{/each}
         </div>
       {/if}
       {#if chosen.length}
-        <div class="points chosen" style:transform="scale({scale})">{#each chosen as rect}{@render area(rect, '')}{/each}</div>
+        <div class="points chosen" style:width="{broad}px" style:height="{tall}px" style:transform="scale({scale})">{#each chosen as rect}{@render area(rect, '')}{/each}</div>
       {/if}
       <div class="points" style:transform="scale({scale})" style:--thin="{1 / scale}px">
         {#each lines as line (line.at)}<span class="line" dir="auto" data-at={line.at} style:font-size={line.size} style:transform={line.move}>{line.text}</span>{/each}
@@ -219,6 +221,7 @@
   .leaf {
     position: absolute;
     background: var(--paper);
+    box-shadow: var(--rest);
     overflow: clip;
     contain: strict;
     isolation: isolate;
@@ -280,10 +283,11 @@
     position: absolute;
     pointer-events: none;
   }
-  /* These tint the picture under them, so the letters stay readable. */
+  /* These tint the picture under them, so the letters stay readable. They need the size of the page: Safari's engine paints a layer without one straight over the letters. */
   .hits,
   .marked,
   .chosen {
+    pointer-events: none;
     mix-blend-mode: multiply;
   }
   .hits i {

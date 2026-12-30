@@ -5,6 +5,7 @@
   import { count } from '../core/words.ts';
   import type { Desk } from './desk.svelte.ts';
   import { BELOW, edge, GAP, gapAt, LABEL, layout, stay, target, vertical, visible, type Gap } from './layout.ts';
+  import { ASIDE, dart } from './motion.ts';
   import PageCell from './PageCell.svelte';
 
   let { desk, zoom, narrow }: { desk: Desk; zoom: number; narrow: boolean } = $props();
@@ -27,12 +28,28 @@
     if (now.side !== old.side || now.width !== old.width)
       untrack(() => {
         // Pages must not be seen flying to where they already are. Setting the scroll applies the new places at once.
-        view.style.setProperty('--move', '0ms');
+        view.style.setProperty('--slide', '0ms');
         view.scrollTop = stay(old.plan, plan, scroll, tall, [desk.focus, ...desk.hand]);
         scroll = view.scrollTop;
-        view.style.removeProperty('--move');
+        view.style.removeProperty('--slide');
       });
     old = now;
+  });
+
+  /** Back from reading, the pages in view dart in one after the other. Only the pictures move, so a press lands where it should at once. */
+  let read = false;
+  $effect(() => {
+    const now = !!desk.book;
+    if (read && !now && !desk.atHome && !desk.scanning)
+      requestAnimationFrame(() => {
+        const { top, bottom } = view.getBoundingClientRect();
+        let nth = 0;
+        for (const page of view.querySelectorAll('.stand')) {
+          const at = page.getBoundingClientRect();
+          if (at.bottom > top && at.top < bottom) dart(page, ASIDE, 130, 14 * Math.min(nth++, 9));
+        }
+      });
+    read = now;
   });
 
   /** The page Tab leads to: the one the keyboard was on, or else the first in view. */
@@ -410,7 +427,7 @@
     {/if}
 
     {#if menu}
-      <div class="menu on-bar" role="group" aria-label="Gap {label(menu)}" {@attach takeKeys} style:left="{Math.min(Math.max(menu.x - 76, 8), width - 160)}px" style:top="{Math.max(Math.min(menu.y + menu.height / 2 - 44, scroll + tall - 96), scroll + 8)}px">
+      <div class="menu nick on-bar" role="group" aria-label="Gap {label(menu)}" {@attach takeKeys} style:left="{Math.min(Math.max(menu.x - 76, 8), width - 160)}px" style:top="{Math.max(Math.min(menu.y + menu.height / 2 - 44, scroll + tall - 96), scroll + 8)}px">
         {#if canCut(menu)}<button onclick={(e) => pressMenu(e, (before) => desk.cut(before))}>Cut here</button>{/if}
         <button onclick={(e) => pressMenu(e, (before) => void desk.pick(before))}>Add files here</button>
       </div>
@@ -496,7 +513,7 @@
     display: flex;
     align-items: center;
     gap: 14px;
-    transition: transform var(--move);
+    transition: transform var(--slide);
   }
   .line {
     order: 2;
@@ -517,18 +534,22 @@
     z-index: 3;
     width: 152px;
     padding: 4px;
-    background: var(--bar);
+    --cut: 8px;
+    --fill: var(--bar);
     color: var(--bar-ink);
-    border-radius: 14px;
-    /* Keeps it apart from the pages under it. */
-    outline: 2px solid var(--table);
+    border-radius: var(--corner);
+    filter: var(--lift-cut);
+  }
+  @media (forced-colors: active) {
+    .menu {
+      outline: 2px solid var(--table);
+    }
   }
   .menu button {
     display: block;
     width: 100%;
     min-height: 44px;
     padding: 0 12px;
-    border-radius: 10px;
     text-align: left;
   }
   .menu button:hover {
@@ -540,7 +561,7 @@
     left: 10px;
     z-index: 10;
     pointer-events: none;
-    filter: drop-shadow(0 12px 12px rgb(42 14 110 / 0.34)) drop-shadow(0 0 1px rgb(42 14 110 / 0.5));
+    filter: drop-shadow(0 9px 8px rgb(42 14 110 / 0.32)) drop-shadow(0 0 1px rgb(42 14 110 / 0.5));
   }
   .ghost span {
     position: absolute;
@@ -570,6 +591,6 @@
     text-align: center;
     background: var(--act);
     color: var(--on-act);
-    border-radius: var(--corner-s);
+    border-radius: var(--corner);
   }
 </style>

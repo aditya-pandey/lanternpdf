@@ -23,7 +23,6 @@
     min-height: 54px;
     align-content: center;
     padding: 6px 12px;
-    border-radius: var(--corner);
     text-align: left;
   }
   button:hover {

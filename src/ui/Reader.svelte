@@ -14,6 +14,7 @@
   import { toPage, toScreen } from './loupe.ts';
   import { calm, copied, fits, flow, GAP, letterAt, near, placeAt, rectsOf, usual, wordAt, yOf, type Entry, type InFlow } from './reading.ts';
   import { clearSheets, laySheets, WEBKIT } from './print.ts';
+  import { ASIDE, dart, still } from './motion.ts';
   import Slider from './Slider.svelte';
 
   let { desk, book, notices, onarrange }: { desk: Desk; book: Book; notices: Snippet; onarrange: () => void } = $props();
@@ -49,7 +50,6 @@
   };
   let dark = $state(kept('lantern-pdf-dark') === 'yes');
   let finding = $state(false);
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
 
   // The scroll. Only the pages near the view exist.
 
@@ -807,14 +807,15 @@
   function arrive(node: HTMLElement) {
     const { origin, beside } = desk;
     [desk.origin, desk.beside] = [null, false];
-    if (still.matches) return;
-    const easing = 'cubic-bezier(0.2, 0.8, 0.3, 1)';
-    if (beside) return void node.querySelector('.view')!.animate([{ transform: 'translateX(56px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 230, easing });
+    if (beside) return void dart(node.querySelector('.view')!, ASIDE);
+    // The pages of the table are the same pages: they come in from the side, as they go back.
+    if (!book.file) return void dart(node, ASIDE);
     const { width, height } = node.getBoundingClientRect();
-    if (!origin || !width) return void node.animate([{ transform: 'translateY(18px) scale(0.985)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, easing });
-    const at = `translate(${origin.left}px, ${origin.top}px) scale(${origin.width / width}, ${origin.height / height})`;
+    if (!origin || !width) return void dart(node, 'translateY(18px) scale(0.985)');
+    const grows = dart(node, `translate(${origin.left}px, ${origin.top}px) scale(${origin.width / width}, ${origin.height / height})`, 150, 0, 0.3);
+    if (!grows) return;
     node.style.transformOrigin = '0 0';
-    node.animate([{ transform: at, opacity: 0.3, borderRadius: '20px' }, { opacity: 1, offset: 0.5 }, { transform: 'none', opacity: 1, borderRadius: '0' }], { duration: 280, easing }).onfinish = () => (node.style.transformOrigin = '');
+    grows.onfinish = () => (node.style.transformOrigin = '');
   }
 
   let numbering = $state(false);
@@ -923,7 +924,7 @@
     {#if book.file && desk.pageItems.length && !desk.atHome}<button class="button" aria-label="Close" title="Close" onclick={() => desk.stopReading()}><Icon name="shut" /></button>{/if}
   </header>
   {#if open}
-    <div class={['menu', open]} bind:this={menu}>
+    <div class={['menu nick', open]} bind:this={menu}>
       {#if open === 'files'}
         <Files all={others} onfile={toFile} onpick={does(() => desk.pick())} />
       {:else}
@@ -1088,7 +1089,6 @@
     max-width: 100%;
     min-height: 44px;
     padding: 0 8px;
-    border-radius: var(--corner);
   }
   h2 button:hover,
   h2 button[aria-expanded='true'],
@@ -1103,7 +1103,7 @@
   em {
     flex: none;
     padding: 1px 8px;
-    border-radius: 9px;
+    border-radius: var(--corner);
     background: var(--light);
     color: var(--on-light);
     font-size: 12px;
@@ -1118,23 +1118,16 @@
     max-height: calc(100% - 66px);
     padding: 6px;
     overflow: hidden auto;
-    background: var(--ticket);
-    border-radius: var(--corner-l);
-    box-shadow: var(--lift);
-    transform-origin: 90% 0;
-    animation: open var(--move);
-  }
+    --fill: var(--ticket);
+    border-radius: var(--corner);
+    filter: var(--lift-cut);
+      }
   .menu.files {
+    --from: 135deg;
+    --shut: 0 100% 100% 0;
     right: auto;
     left: 56px;
     width: min(380px, calc(100% - 66px));
-    transform-origin: 20% 0;
-  }
-  @keyframes open {
-    from {
-      opacity: 0;
-      transform: scale(0.94) translateY(-6px);
-    }
   }
   .menu > button,
   .fit {
@@ -1144,7 +1137,6 @@
     width: 100%;
     min-height: 48px;
     padding: 0 12px;
-    border-radius: 14px;
     font-weight: 600;
     text-align: left;
   }
@@ -1269,7 +1261,8 @@
     align-items: center;
     gap: 6px;
     min-height: 44px;
-    border-radius: 22px;
+    border-radius: var(--corner);
+    box-shadow: var(--lift);
     font-weight: 600;
     pointer-events: auto;
   }
@@ -1279,7 +1272,7 @@
   .number {
     min-height: 44px;
     padding: 0 18px;
-    border-radius: 22px;
+    border-radius: var(--corner);
     font-weight: 600;
     white-space: nowrap;
   }
@@ -1292,7 +1285,7 @@
     width: 64px;
     height: 32px;
     border: 0;
-    border-radius: var(--corner-s);
+    border-radius: var(--corner);
     background: var(--bar-ink);
     color: var(--bar);
     text-align: center;
@@ -1302,9 +1295,6 @@
   button.number:hover,
   .pill .button:hover {
     background: var(--bar-hover);
-  }
-  .pill .button {
-    border-radius: 22px;
   }
   .pill .number:not(:first-child:last-child) {
     padding: 0 10px;

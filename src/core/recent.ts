@@ -63,8 +63,14 @@ async function write(work: (list: IDBObjectStore, files: IDBObjectStore) => void
 
 export const recents = async (): Promise<Recent[]> => staying(await done<Recent[]>((await open()).transaction('list').objectStore('list').getAll()));
 
-/** Undefined when it is no longer here. */
-export const recentFile = async (print: string): Promise<Blob | undefined> => done<Blob | undefined>((await open()).transaction('files').objectStore('files').get(print));
+/**
+ * Undefined when it is no longer here. A copy in memory: opening a file stores it again, and Safari's engine then deletes
+ * what was stored before. A file still being read from there would turn blank from the next page on.
+ */
+export async function recentFile(print: string): Promise<Blob | undefined> {
+  const kept = await done<Blob | undefined>((await open()).transaction('files').objectStore('files').get(print));
+  return kept && new Blob([await kept.arrayBuffer()], { type: kept.type });
+}
 
 export async function keepRecent(one: Recent, pdf: Blob): Promise<void> {
   if (one.bytes > LARGEST) return;

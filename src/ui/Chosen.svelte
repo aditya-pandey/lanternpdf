@@ -42,7 +42,7 @@
   };
 </script>
 
-<div class={['chosen-menu', { wait: !wide }]} role="group" aria-label={mark ? 'This mark' : 'The chosen words'} style:left="{left}px" style:top="{top}px" bind:offsetWidth={wide} bind:offsetHeight={high}>
+<div class={['chosen-menu nick', { wait: !wide }]} role="group" aria-label={mark ? 'This mark' : 'The chosen words'} style:left="{left}px" style:top="{top}px" bind:offsetWidth={wide} bind:offsetHeight={high}>
   {#if mark}
     <div class="row">
       {#each COLOURS as colour}
@@ -74,9 +74,10 @@
     z-index: 3;
     max-width: calc(100% - 16px);
     padding: 4px;
-    background: var(--ticket);
-    border-radius: var(--corner-l);
-    box-shadow: var(--lift);
+    --cut: 8px;
+    --fill: var(--ticket);
+    border-radius: var(--corner);
+    filter: var(--lift-cut);
     animation: come var(--move);
   }
   /* Until its size is known. It can take the keyboard already. */
@@ -96,14 +97,12 @@
   }
   .button {
     padding: 0 11px;
-    border-radius: 16px;
   }
   .ink {
     display: grid;
     place-items: center;
     width: 44px;
     height: 44px;
-    border-radius: 16px;
   }
   .ink:hover {
     background: var(--hover);
@@ -140,7 +139,7 @@
     margin-top: 4px;
     padding: 8px 12px;
     border: 1px solid var(--edge);
-    border-radius: 16px;
+    border-radius: var(--corner);
     background: var(--ticket);
     color: var(--ink);
     font: inherit;

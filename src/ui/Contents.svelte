@@ -123,7 +123,7 @@
     grid-template-rows: auto minmax(0, 1fr);
     height: 100%;
     background: var(--ticket);
-    border-radius: var(--corner-l);
+    border-radius: var(--corner);
     overflow: hidden;
   }
   .top {
@@ -170,7 +170,6 @@
     width: 100%;
     height: 44px;
     padding: 0 12px;
-    border-radius: var(--corner);
     text-align: left;
   }
   .chapter span {
@@ -195,7 +194,6 @@
     width: 100%;
     height: 60px;
     padding: 0 12px;
-    border-radius: var(--corner);
     text-align: left;
   }
   .note i {
@@ -257,7 +255,6 @@
     gap: 4px;
     height: 180px;
     padding: 6px 0 4px;
-    border-radius: var(--corner);
     font-weight: 600;
   }
   .page span {

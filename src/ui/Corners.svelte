@@ -171,7 +171,6 @@
     width: 56px;
     height: 56px;
     margin: -28px;
-    border-radius: var(--corner);
     cursor: grab;
     touch-action: none;
   }
@@ -191,7 +190,7 @@
     height: 132px;
     overflow: hidden;
     background: var(--bar);
-    border-radius: var(--corner-l);
+    border-radius: var(--corner);
     outline: 3px solid var(--land);
     pointer-events: none;
   }

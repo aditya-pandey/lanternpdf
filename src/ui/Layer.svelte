@@ -247,13 +247,12 @@
       opacity: 0;
     }
   }
+  /* Seen through, not blended: the enlarged layer around it keeps a blend from reaching the page, and the words would be painted over. */
   .held {
-    background: var(--held);
-    mix-blend-mode: multiply;
+    background: rgb(91 23 242 / 0.32);
   }
   .dark .held {
-    background: var(--held-night);
-    mix-blend-mode: lighten;
+    background: rgb(205 184 255 / 0.4);
   }
   /* It has to be on the page and as large as real letters, or phones enlarge the page and open no keyboard. */
   .field {

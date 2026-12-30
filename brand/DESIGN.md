@@ -22,23 +22,33 @@ The values are in `src/ui/tokens.css`. Use the names, not a hex value. The excep
 
 ## Shape
 - **Paper is square.** Pages, thumbnails and the drawings on the home screen. A drawn page has the folded corner of the logo's page, and the fold is yellow.
-- **What holds things is rounded** like the logo's tile, 22 parts in 100 of its height: `--corner-s` 8, `--corner` 11, `--corner-l` 20.
+- **What holds things is crisp**: `--corner`, 2 px, on every button, field, menu and panel. Round are only the ink dots, the light of the lantern and the tile of the logo.
+- **One cut corner** at 45 degrees, from the lantern and the folded page, for the few things that matter most: Export, Choose files, Back to your pages, what is selected in a switch, menus, and the export panel. The class `.nick` paints it with `--fill` and `--cut`. More of them, and none would stand out.
 - **Notches** in the edge are the sign for a source: one to four of them (`Chip.svelte`).
 - **15 degrees** (`--tilt`) is the angle of a page that is in the hand: on the home screen and under the pointer while dragging. A page that is lifted but still in its place tilts 2.5 degrees.
-- **A shadow means lifted.** Nothing else has one.
+- **A shadow means that something lies above something else.** It is small and close to the edge, or the edge would look soft. `--rest` is for the page that is read, `--lift` for what floats: menus, the bars and the page counter over the pages, and a page in the hand. `--lift-cut` is the same for a shape with a cut corner. Buttons, headers, panels and the pages of the table lie flat. In the dark a thin pale edge does the work.
 
 ## Letters
 Bricolage Grotesque for everything, the name included. 700 for the name and the headline of the first screen, 600 for headings and buttons, 400 for the rest. Large sizes are set tight. Numbers are all equally wide.
 
 ## Movement
-Things move as paper would: up, over, down. On the home screen the lantern unfolds once (under a second), and the whole screen is then lifted off like a page (460 ms). Pages slide in 190 ms. With reduced motion nothing moves or tilts.
+Fast, and never in the way: the work starts with the press, and the movement plays over it. Everything starts at full speed and stops short.
+
+- A button gives way while the finger goes down, and not when it lifts. Pages and handles keep their size, because they are dragged.
+- Menus open out of their cut corner, and the violet of a switch shoots over, in `--move`, 110 ms.
+- Pages that change places take `--slide`, 150 ms. Back from reading they dart in from the side, 14 ms after each other.
+- A file that opens comes forward in 130 to 150 ms.
+- A streak of light crosses Export once, in 240 ms.
+- On the home screen the lantern unfolds once (under half a second), and the whole screen is then lifted off like a page (230 ms).
+
+With reduced motion nothing moves or tilts.
 
 ## The home screen
 A landing page, and a quiet one. The first screen has the lantern, one headline, one sentence and two buttons: **Choose files** in yellow, and **Scan paper** as an outline, because most people come with files. On a phone the lantern hangs above the headline. In a low window it goes, and the words stay.
 
 Below stands what the app can do, each with a small page drawn as what happens to it, a name and one sentence. They explain and are not buttons, as everything starts with files or with paper. A new feature gets a drawing there only when it works.
 
-Once there is something to go on with, a rounded panel of a deeper violet takes the lantern's place: **Back to your pages** in yellow, and the PDFs that were opened last. The lantern then stands small beside the name.
+Once there is something to go on with, a panel of a deeper violet takes the lantern's place: **Back to your pages** in yellow, and the PDFs that were opened last. The lantern then stands small beside the name.
 
 Lantern PDF SDK, the toolkit for programmers, is named twice and nowhere else: **Developers** in the menu above, and a link in the footer. Its address is in `src/core/links.ts`.
 

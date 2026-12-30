@@ -526,6 +526,8 @@ async function careful({ context, page, problems }) {
   const place = Number((await gap.nth(n).getAttribute('aria-label')).match(/before page (\d+)/)[1]);
   const before = await top();
   await gap.nth(n).click();
+  // Until the menu is open Playwright cannot press in it, and moves the page to look for it.
+  await page.waitForTimeout(200);
   await page.getByRole('button', { name: 'Cut here' }).click();
   await page.waitForTimeout(300);
   assert.equal(await top(), before, 'cutting stays where you are');

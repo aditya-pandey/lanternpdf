@@ -176,7 +176,7 @@
     padding: 10px 18px;
     background: var(--bar);
     color: var(--bar-ink);
-    border-radius: 22px;
+    border-radius: var(--corner);
     font-weight: 600;
   }
   .page ~ .busy {
@@ -285,7 +285,7 @@
     min-width: 84px;
     min-height: 44px;
     padding: 0 14px;
-    border-radius: var(--corner-s);
+    border-radius: var(--corner);
     font-weight: 600;
     cursor: pointer;
   }
@@ -294,7 +294,7 @@
   }
   .looks .on,
   .looks .on:hover {
-    background: var(--act);
+    background: linear-gradient(225deg, transparent 5.9px, var(--act) 6.9px);
     color: var(--on-act);
   }
   .looks input {

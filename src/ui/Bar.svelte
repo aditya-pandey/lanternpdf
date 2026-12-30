@@ -58,7 +58,7 @@
     gap: 2px;
     min-height: 48px;
     padding: 2px;
-    border-radius: 24px;
+    border-radius: var(--corner);
     background: var(--bar);
     color: var(--bar-ink);
     font-weight: 600;
@@ -75,9 +75,6 @@
   .bar.save {
     gap: 6px;
     padding: 0 20px 0 14px;
-  }
-  .bar .button {
-    border-radius: 22px;
   }
   .bar .button:disabled {
     opacity: 0.4;

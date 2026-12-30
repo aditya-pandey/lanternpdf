@@ -81,8 +81,11 @@ function offline(): Plugin {
   };
 }
 
+/** The mark that keeps the styles of a component to itself: its own name, which no other has. Shorter than a hash, and it stands in every rule of the first load. */
+const cssHash = ({ filename }: { filename: string }) => `s-${filename.split(/[\\/]/).at(-1)!.replace('.svelte', '')}`;
+
 export default defineConfig({
-  plugins: [svelte(), ...(native ? [] : [offline()])],
+  plugins: [svelte({ compilerOptions: { cssHash } }), ...(native ? [] : [offline()])],
   define: { __NATIVE__: JSON.stringify(native), __ANDROID__: JSON.stringify(android), __DEVELOPERS__: JSON.stringify(DEVELOPERS ? `${native ? SITE : ''}/developers/` : '') },
   build: { outDir: android ? 'dist-android' : 'dist', target: ['safari16.4', 'chrome111', 'firefox115'], assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   // A part that is loaded later must not take code from the file that starts its worker. Safari would start that file a second time, with nothing in it.

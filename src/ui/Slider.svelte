@@ -83,7 +83,7 @@
     right: 4px;
     width: 8px;
     height: 40px;
-    border-radius: 4px;
+    border-radius: var(--corner);
     background: var(--act);
     outline: 1.5px solid var(--ticket);
     transition: width var(--move);
@@ -102,8 +102,9 @@
     padding: 10px 10px 8px;
     background: var(--bar);
     color: var(--bar-ink);
-    border-radius: var(--corner-l);
+    border-radius: var(--corner);
     font-weight: 600;
+    box-shadow: var(--lift);
     transform: translateY(-50%);
   }
   .peek span {

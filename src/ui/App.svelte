@@ -231,7 +231,7 @@
     <header class={{ tight: room > 0 && room < 820, small: room > 0 && room < 490, tiny: room > 0 && room < 350 }} inert={covered}>
       <button class="button home-way" aria-label="Home" onclick={() => desk.goHome()}><Icon name="home" /><span class="label">Home</span></button>
       <h1><span class="spoken">Lantern PDF</span><button class="logo-way" tabindex="-1" aria-hidden="true" title="Home" onclick={() => desk.goHome()}><Logo tile /></button></h1>
-      {#if desk.pageItems.length}<Switch reading={false} onread={() => desk.readTable()} />{/if}
+      {#if desk.pageItems.length}<Switch reading={!!desk.book} onread={() => desk.readTable()} />{/if}
       <div class="tools">
         {#if !narrow && !closeUp}
           <span class="zoom">
@@ -382,7 +382,7 @@
     padding: 14px 18px;
     background: var(--ticket);
     color: var(--ink);
-    border-radius: 14px;
+    border-radius: var(--corner);
   }
   .opening {
     right: auto;

@@ -10,6 +10,7 @@
 
 <style>
   .switch {
+    isolation: isolate;
     display: flex;
     flex: none;
     gap: 2px;
@@ -20,7 +21,6 @@
   button {
     min-height: 38px;
     padding: 0 14px;
-    border-radius: var(--corner-s);
     font-weight: 600;
     position: relative;
   }
@@ -34,8 +34,25 @@
     background: var(--hover);
   }
   button[aria-pressed='true'] {
-    background: var(--act);
+    background: none;
     color: var(--on-act);
+  }
+  /* It shoots over from what was chosen before. */
+  button[aria-pressed='true']::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(225deg, transparent 5.9px, var(--act) 6.9px);
+    animation: shoot var(--move);
+  }
+  button:first-child {
+    --before: 100%;
+  }
+  @keyframes shoot {
+    from {
+      translate: var(--before, -100%);
+    }
   }
   button[aria-busy='true'] {
     color: var(--ink-soft);

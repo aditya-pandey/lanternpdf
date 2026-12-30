@@ -1,16 +1,17 @@
-// Opens and drops files the way macOS does, into the finished Mac app: node scripts/proof-open.mjs
+// Opens and drops files the way macOS does, into the finished Mac app: node scripts/proof-open.mjs [another.app]
 // Build the app first. Works on a copy with a name and a storage of its own, in a window nobody sees, and clears it away.
-// Leaves two pictures of the real window in fixtures/out.
+// Leaves pictures of the real window in fixtures/out.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
+import { long } from '../fixtures/long.mjs';
 import { offer, stamped } from '../fixtures/to-edit.mjs';
 
 const id = 'app.lanternpdf.opentest';
 const out = resolve('fixtures/out/open');
-const app = resolve('src-tauri/target/release/bundle/macos/Lantern PDF.app');
+const app = resolve(process.argv[2] ?? 'src-tauri/target/release/bundle/macos/Lantern PDF.app');
 const copy = `${out}/Lantern PDF Test.app`;
 const talk = `${out}/talk`;
 const samples = resolve('fixtures/out/samples');
@@ -147,8 +148,8 @@ try {
     await press('More');
     await press('Print');
     const paper = `${out}/printed.pdf`;
-    for (let i = 0; i < 200 && !existsSync(paper); i++) await wait(100);
-    await wait(500);
+    // It is there before it is complete.
+    for (let i = 0; i < 200 && !(existsSync(paper) && readFileSync(paper, 'latin1').trimEnd().endsWith('%%EOF')); i++) await wait(100);
     writeFileSync(`${out}/paper.swift`, `import PDFKit
       let d = PDFDocument(url: URL(fileURLWithPath: CommandLine.arguments[1]))!
       print(d.pageCount)
@@ -291,6 +292,72 @@ try {
     await more(2, () => Promise.all([ask({ do: 'drag', files: [broken, file('Lease agreement.pdf')] }), ask({ do: 'drag', files: [file('Site photo.jpg')] })]));
     assert.match((await problems()).join(), /broken\.pdf/);
     return problems();
+  });
+
+  /** Dark dots of the real window in a box of the page. Only there does it show whether a tint lets the letters through. */
+  const inkIn = async (name, box) => {
+    await ask({ do: 'picture', to: `${out}/../${name}.png` });
+    if (!existsSync(`${out}/ink`)) {
+      writeFileSync(`${out}/ink.swift`, `import AppKit
+      let a = CommandLine.arguments, r = NSBitmapImageRep(data: try! Data(contentsOf: URL(fileURLWithPath: a[1])))!
+      let v = a[2...].map { Double($0)! }, by = Double(r.pixelsWide) / v[0], bar = Double(r.pixelsHigh) - v[1] * by
+      var n = 0
+      for y in Int(v[3] * by + bar)..<Int(v[5] * by + bar) { for x in Int(v[2] * by)..<Int(v[4] * by) { let c = r.colorAt(x: x, y: y)!; if c.redComponent + c.greenComponent + c.blueComponent < 1.2 { n += 1 } } }
+      print(n)`);
+      sh('swiftc', '-o', `${out}/ink`, `${out}/ink.swift`);
+    }
+    return Number(sh(`${out}/ink`, `${out}/../${name}.png`, ...box.map(String)).trim());
+  };
+  const boxOf = (code) => js(`const r = (${code}).getBoundingClientRect(); return [innerWidth, innerHeight, r.left + 2, r.top + 1, r.right - 2, r.bottom - 1]`);
+
+  await step('after quitting, a file from the list of recent files shows all of its pages', async () => {
+    open([await long(`${out}/Long.pdf`)]);
+    await reads('Long.pdf');
+    await wait(1500);
+    await close();
+    await quit();
+    await start([]);
+    // With pages on the table the app starts there.
+    await until('the home screen', () => js(`const b = [...document.querySelectorAll('button')].find((b) => !b.closest('[inert]') && /^Home$/.test((b.getAttribute('aria-label') ?? b.textContent).trim())); if (!document.querySelector('.home')) b?.click(); return !!document.querySelector('.home')`), Boolean);
+    await until('the list', () => js(`const b = [...document.querySelectorAll('.recent .file')].find((b) => b.textContent.includes('Long.pdf')); b?.click(); return !!b`), Boolean);
+    await reads('Long.pdf');
+    await wait(1000);
+    const blank = await js(`const scroll = document.querySelector('.reader .scroll'), blank = [];
+      for (let n = 0; n < 8; n++) {
+        scroll.scrollTop = (scroll.scrollHeight * n) / 8;
+        await new Promise((r) => setTimeout(r, 500));
+        const c = document.querySelector('[data-leaf="' + n + '"] canvas');
+        const d = c?.getContext('2d').getImageData(0, 0, c.width, c.height).data ?? [];
+        let ink = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] < 120) ink++;
+        if (ink < 500) blank.push(n + 1);
+      }
+      scroll.scrollTop = 0;
+      return blank`);
+    assert.deepEqual(blank, [], 'blank pages');
+  });
+
+  await step('chosen words can still be read, while reading and while editing', async () => {
+    await wait(800);
+    const line = `document.querySelector('[data-leaf="0"] [data-at]:nth-of-type(3)')`;
+    const box = await boxOf(line);
+    const plain = await inkIn('mac-plain', box);
+    await js(`const l = ${line}, r = l.getBoundingClientRect();
+      const at = (x) => ({ bubbles: true, cancelable: true, clientX: x, clientY: r.y + r.height / 2, button: 0, buttons: 1, detail: 1, pointerId: 1, isPrimary: true, pointerType: 'mouse' });
+      l.dispatchEvent(new PointerEvent('pointerdown', at(r.left + 1))); l.dispatchEvent(new MouseEvent('mousedown', at(r.left + 1)));
+      window.dispatchEvent(new MouseEvent('mousemove', at(r.right - 1))); window.dispatchEvent(new MouseEvent('mouseup', at(r.right - 1)));`);
+    await until('the chosen words', () => js(`return document.querySelectorAll('.chosen i').length`), Boolean);
+    const chosen = await inkIn('mac-chosen', box);
+    await until('Edit beside the words', () => js(`const b = document.querySelector('.chosen-menu [aria-label="Change this text"]'); b?.click(); return !!b`), Boolean);
+    await until('the cursor', () => js(`return !!document.querySelector('.line.open') && !!document.querySelector('.field')`), Boolean);
+    await js(`const f = document.querySelector('.field'); f.focus(); f.setSelectionRange(0, f.value.length); f.dispatchEvent(new Event('select', { bubbles: true }))`);
+    await until('the held words', () => js(`return !!document.querySelector('.held')`), Boolean);
+    const held = await inkIn('mac-held', box);
+    await press('Done');
+    await wait(500);
+    await press('Home');
+    assert.ok(plain > 300 && chosen > plain * 0.6 && held > plain * 0.6, `dark dots: ${plain} plain, ${chosen} chosen, ${held} while editing`);
+    return `dark dots: ${plain} plain, ${chosen} chosen, ${held} while editing`;
   });
 
   await step('after quitting, a double click on a PDF goes straight to reading, and the last table is still there', async () => {

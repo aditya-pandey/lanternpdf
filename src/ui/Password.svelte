@@ -38,7 +38,7 @@
     width: min(400px, calc(100vw - 24px));
     padding: 24px;
     border: 0;
-    border-radius: var(--corner-l);
+    border-radius: var(--corner);
     background: var(--ticket);
     color: var(--ink);
     outline: 2px solid var(--edge);

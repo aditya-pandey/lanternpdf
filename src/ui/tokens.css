@@ -45,7 +45,11 @@
   --on-pencil: #ffffff;
   /* The ring around a black-out. It lies on paper, which is white in every scheme. */
   --ring: #c4281c;
-  --lift: 0 18px 30px rgb(42 14 110 / 0.3), 0 3px 8px rgb(42 14 110 / 0.24);
+  /* A shadow means that something lies above something else. Small and close to the edge, so that the edge stays sharp.
+     The page that is read, what floats, and the same for a shape with a cut corner, where a box shadow would show the corner. */
+  --rest: 0 1px 3px rgb(42 14 110 / 0.2);
+  --lift: 0 1px 2px rgb(42 14 110 / 0.3), 0 6px 14px rgb(42 14 110 / 0.22);
+  --lift-cut: drop-shadow(0 1px 1px rgb(42 14 110 / 0.3)) drop-shadow(0 5px 6px rgb(42 14 110 / 0.2));
   /* Around the found word that is shown. It lies on yellow and on paper in every scheme. */
   --violet-ring: #5b17f2;
   /* Found and chosen words are marked on paper, also in high contrast: there a mark in the colour of ink would look like a black-out. */
@@ -59,7 +63,9 @@
   --held-night: #5a35b8;
   /* The paper of a dark page, as `night.ts` draws it. */
   --night-paper: #1e192a;
-  --move: 190ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  /* What answers a press, and pages that change places. Both start fast and stop short. */
+  --move: 110ms cubic-bezier(0.1, 0.9, 0.2, 1);
+  --slide: 150ms cubic-bezier(0.1, 0.9, 0.2, 1);
   --source-0: #1a56a0;
   --source-1: #7a4e00;
   --source-2: #24613a;
@@ -69,10 +75,8 @@
   --source-6: #27346b;
   --source-7: #525c0c;
   --on-source: #ffffff;
-  /* What holds things has the corner of the logo's tile, 22 parts in 100 of its height. Paper is always square. */
-  --corner-s: 8px;
-  --corner: 11px;
-  --corner-l: 20px;
+  /* What holds things is crisp. Paper is quite square. */
+  --corner: 2px;
   /* The angle of a page that is in the hand. */
   --tilt: 15deg;
   font: 400 16px/1.4 'Bricolage Grotesque', system-ui, sans-serif;
@@ -98,7 +102,9 @@
     --pencil: #ff6250;
     --pencil-ink: #ff8f80;
     --on-pencil: #14181b;
-    --lift: 0 18px 30px rgb(0 0 0 / 0.6), 0 3px 8px rgb(0 0 0 / 0.5);
+    --rest: 0 0 0 1px rgb(205 184 255 / 0.16);
+    --lift: 0 0 0 1px rgb(205 184 255 / 0.26), 0 6px 14px rgb(0 0 0 / 0.5);
+    --lift-cut: drop-shadow(0 0 0.7px rgb(205 184 255 / 0.8)) drop-shadow(0 5px 6px rgb(0 0 0 / 0.5));
     --source-0: #86b7f0;
     --source-1: #dfab48;
     --source-2: #84c897;
@@ -128,6 +134,9 @@
     --bar: #3a2c66;
     --bar-hover: #4d3c82;
     --violet-ring: #b794ff;
+    --rest: 0 0 0 1px rgb(205 184 255 / 0.16);
+    --lift: 0 0 0 1px rgb(205 184 255 / 0.26), 0 6px 14px rgb(0 0 0 / 0.5);
+    --lift-cut: drop-shadow(0 0 0.7px rgb(205 184 255 / 0.8)) drop-shadow(0 5px 6px rgb(0 0 0 / 0.5));
     --pencil-ink: #ff8f80;
   }
 }
@@ -178,6 +187,7 @@
 @media (prefers-reduced-motion: reduce) {
   :root {
     --move: 0ms;
+    --slide: 0ms;
     --tilt: 0deg;
   }
 }
@@ -240,9 +250,22 @@ button {
   color: inherit;
   background: none;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--corner);
   padding: 0;
   cursor: pointer;
+  transition: scale var(--move);
+}
+/* It answers while the finger goes down. What is dragged keeps its size. The place that takes the press does not shrink along, or a press on the edge would miss. */
+@media (prefers-reduced-motion: no-preference) {
+  button:active:not([data-page], .gap, .held, :disabled, [aria-disabled='true']) {
+    scale: 0.97;
+    transition-duration: 0s;
+  }
+  button:active:not([data-page], .gap, .held, :disabled, [aria-disabled='true'])::before {
+    content: '';
+    position: absolute;
+    inset: -2%;
+  }
 }
 :focus-visible {
   outline: 3px solid var(--act);
@@ -279,12 +302,31 @@ button {
 .button.act:hover {
   background: var(--act-hover);
 }
+/* The corner that the lantern and the folded page of the logo have, cut at 45 degrees. For the few things that matter most.
+   Painted and not clipped, so that the focus ring around it stays whole. */
+.nick,
+.nick:hover,
 .button.light {
-  background: var(--light);
+  background: linear-gradient(var(--from, 225deg), transparent calc(var(--cut, 12px) * 0.707 - 0.5px), var(--fill) calc(var(--cut, 12px) * 0.707 + 0.5px));
+}
+/* A menu opens out of its cut corner. The end leaves room for the shadow. */
+.menu {
+  animation: open var(--move);
+}
+@keyframes open {
+  from {
+    clip-path: inset(var(--shut, 0 0 100% 100%));
+  }
+  to {
+    clip-path: inset(-24px);
+  }
+}
+.button.light {
+  --fill: var(--light);
   color: var(--on-light);
 }
 .button.light:hover {
-  background: var(--light-hover);
+  --fill: var(--light-hover);
 }
 .button[aria-disabled='true'] {
   color: var(--ink-soft);

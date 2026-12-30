@@ -248,6 +248,8 @@ export async function readerToolsTouch({ context, page, problems }, { step }) {
 
   // Every width of phone, with everything in the bar and in the menu.
   await button(page, 'More').tap();
+  // A button that was just pressed is on its way back to its full size.
+  await page.waitForTimeout(200);
   for (const w of [320, 360, 390, 430]) {
     await page.setViewportSize({ width: w, height: 740 });
     await page.waitForTimeout(150);

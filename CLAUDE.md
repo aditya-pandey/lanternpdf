@@ -48,7 +48,7 @@ The app is the logo at work. `brand/DESIGN.md` has the whole system, `src/ui/tok
 - The table is the finished document, read left to right. No sidebar, no tool grid.
 - Violet acts, yellow is the light and the place where things land, white is paper. Yellow never lies on white without violet around it. Use the tokens, not hex values. The exceptions are in `brand/DESIGN.md`.
 - Red marks only what is cut or covered. Never decoration, never an error.
-- Paper is square. What holds things is rounded, in the ratio of the logo's tile. A shadow means "lifted" and nothing else.
+- Paper is square. What holds things is crisp (`--corner`), and only the few things that matter most have a cut corner (`.nick`). A shadow means "lies above something" and is small: `--rest`, `--lift`, `--lift-cut`.
 - The home screen shows what works today and nothing else. Its twelve pages say in one true sentence each what they do. A new feature gets a page only when it is built.
 - A source is always letter + notch pattern + colour. Colour is never the only cue.
 - Every drag has a tap route and a keyboard route. Targets are at least 44 px.
@@ -72,7 +72,7 @@ The app is the logo at work. `brand/DESIGN.md` has the whole system, `src/ui/tok
 - `node scripts/walk.mjs desk rough` runs only the named walks. It needs a build and `node fixtures/samples.mjs`, which `npm run walk` does by itself
 - `node scripts/pace.mjs [a.pdf …]` scrolls files in the reader and counts late frames and blank pages. Build first, run `node fixtures/samples.mjs` if you name no files, and run nothing beside it
 - `node scripts/keep.mjs` checks keeping, restoring and clearing the table in Chrome. Run it after any change to `src/core/session.ts`
-- `npm run proof:open` opens and drops files into the finished Mac app the way macOS does, on a hidden copy with its own storage, and leaves two pictures of the real window in `fixtures/out`. Run it after any change to `src-tauri` or `src/host`
+- `npm run proof:open` opens and drops files into the finished Mac app the way macOS does, on a hidden copy with its own storage, and leaves pictures of the real window in `fixtures/out`. Run it after any change to `src-tauri`, `src/host`, `src/core/recent.ts` or the tints in the reader
 - `npm run android -- --test` builds the Android test app, `npm run android` the real one, which needs the owner's key. `node scripts/walk-android.mjs [in] [out] [cloud] [guard] [scan] [life]` uses the test app on a phone. Run it after any change to `src-android` or `src/host/android.ts`
 - Packaged Mac check: `npm run build:selftest`, then `npm run proof:mac`. It leaves a test build behind, so run `npm run mac` afterwards
 
@@ -119,12 +119,13 @@ The app is the logo at work. `brand/DESIGN.md` has the whole system, `src/ui/tok
 - A page's picture is placed a hundredth of a dot inside every edge (`addPicture`). Exactly as large as the page, it came out one dot wider on A4 and on turned pages, and the check refused small print. The check was right: fix the placing, never the limit.
 - The home screen can lie over a table with pages (`desk.atHome`). Everything of the table is inert then, the ticket too, and only new pages or the person take it away. `op.do === 'add'` is the one place that does it for new pages.
 - Recent files are copies in a database of their own (`src/core/recent.ts`). `session.forget` must never reach them, nor the other way round. At most 10 files and 300 MB, none above 100 MB, and none when the device has little room, because the table needs it more.
+- Safari's engine deletes a stored file as soon as another one is stored under its key, also when both are the same. Whoever still reads the old one gets nothing, and PDFium then draws blank pages and wrong letters without an error. So `recentFile` hands out a copy in memory. It only shows after the app was started anew, with a file larger than PDFium reads ahead (`fixtures/long.mjs`).
 - While the home screen flies off, the table already lies under it. Keys and clicks are held back until it has gone.
 - Copy link actions and comment keys from an allow list, never delete from a block list. One stray reference can bring back a blacked-out page's text.
 - Plain keys act on pages only when the table has the keyboard and the page is on screen.
 - In `Table.svelte`, keep rendered pages in table order. A pressed page that leaves the document cancels a touch drag.
 - Black-out boxes are stored as fractions of the page as its own file shows it, before any turn made here. `loupe.ts` does the turning for the screen.
-- The home screen lies over a table that is already alive, and stays 460 ms while it leaves. For that long there are two headings and two sets of buttons, and the old one is inert.
+- The home screen lies over a table that is already alive, and stays 230 ms while it leaves. For that long there are two headings and two sets of buttons, and the old one is inert.
 - In `Loupe.svelte`, depend on the page's id and not on the page. Every new box makes a new page object, and the view would jump back.
 - A half-drawn box looks like a black-out. It holds the export back, and leaving it is said out loud.
 - The loupe works out by geometry which box a press means (`boxAt`). Boxes on neighbouring lines are closer together than a finger is wide.
@@ -137,7 +138,7 @@ The app is the logo at work. `brand/DESIGN.md` has the whole system, `src/ui/tok
 - Vite allows one preview server per project at a time, so never run two walks at once.
 - The bars of the reader lie over the pages (`LEAD` in `Reader.svelte`). Whoever moves the scroll from code calls `moved()` afterwards, not `look()`. Otherwise the app's own jump counts as somebody reading on, and the bars go away.
 - In the reader, set the height of the long sheet before its scroll position. A sheet that is still short stops the scroll at 0, and 0 then becomes the place where reading stopped.
-- A tint with `mix-blend-mode` only reaches the picture when its own layer lies beside the canvas. A parent with a transform or a z-index cuts it off, and the words are painted over.
+- A tint with `mix-blend-mode` only reaches the picture when its own layer lies beside the canvas. A parent with a transform or a z-index cuts it off, and the words are painted over. In Safari's engine the layer needs a size too: one of 0 by 0 is painted without blending. A page's canvas knows nothing of this, so look at a picture of the window (`npm run proof:open`).
 - Chosen letters are kept by page and letter (`ends` in `Reader.svelte`), not by the browser, because pages leave the document while scrolling. The browser's own selection only mirrors them, for its menu.
 - A loop over text has to move on in every branch. `find.ts` once stood still after the first line end, and every real file would have frozen the search. Test finders with text that has line ends.
 - A page with a black box is only a picture in the reader, as in the export. `Book.read` and `Book.text` never ask the worker for its words. Do not bring back single words of it: ActualText, half a web address and chapter titles all gave covered words away. Every canvas with a page on it goes through `paint` in `thumbs.ts`, which puts the boxes into the picture: a browser can copy, save and print the picture alone, and lists swap their pictures later than their boxes. Only the loupe lays them over it, because there they still move.
@@ -145,7 +146,7 @@ The app is the logo at work. `brand/DESIGN.md` has the whole system, `src/ui/tok
 - An optional sign next to a repeated one makes a pattern that never comes to an end. A search for a row of dashes took 43 seconds (`find.ts`).
 - Pages can come in while the table is read. `Book` keeps what it knows by page and not by number, and `Book.moves` tells the reader to let go of what points at a number.
 - `.middle[inert]` has its own layer while somebody reads. Without it the close-up and the bar for lifted pages lie over the reader.
-- Pages slide for 190 ms after a move. Tests must wait for that before measuring positions.
+- Pages slide for 150 ms after a move, and dart in for up to 260 ms when somebody comes back from reading. Only the picture in a cell darts, the button stays where it is. Tests must wait for that before measuring positions.
 - A browser opens its camera or a choice of files only inside the press of a button. `Sitting.photograph` and `next` must reach `host.photograph` without waiting for anything first.
 - A phone may close the browser while its camera is open. So `next` stores the accepted photo as a draft before it opens the camera (`Around.keep`), past every queue, and the draft goes only after the table is stored with its page. Afterwards the scan engine is closed, because the camera needs the memory.
 - A browser that runs out of memory reports it like a broken photo. So a photo that cannot be read gets a fresh engine once, and after that it waits for Try again (`Sitting.aside`). Close and Done ask before they let go of it. Never throw it away unasked.

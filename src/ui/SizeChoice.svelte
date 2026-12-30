@@ -131,7 +131,7 @@
     min-height: 44px;
     cursor: pointer;
     white-space: nowrap;
-    border-radius: var(--corner-s);
+    border-radius: var(--corner);
   }
   label span {
     display: grid;
@@ -141,8 +141,9 @@
   label:hover {
     background: var(--hover);
   }
-  label.on {
-    background: var(--act);
+  label.on,
+  label.on:hover {
+    background: linear-gradient(225deg, transparent 5.9px, var(--act) 6.9px);
     color: var(--on-act);
     font-weight: 600;
   }
@@ -159,7 +160,7 @@
   label input:focus-visible + span {
     position: relative;
     z-index: 1;
-    border-radius: var(--corner-s);
+    border-radius: var(--corner);
     outline: 3px solid var(--ink);
     outline-offset: 1px;
   }

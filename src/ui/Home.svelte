@@ -4,6 +4,7 @@
   import { APPS, DEV_SITE, FIRST_START, SOURCE } from '../core/links.ts';
   import { count, filesOn } from '../core/words.ts';
   import type { Desk } from './desk.svelte.ts';
+  import { still } from './motion.ts';
   import Icon from './Icon.svelte';
   import Logo from './Logo.svelte';
   import Scene from './Scene.svelte';
@@ -84,13 +85,12 @@
 
   /** The whole screen is picked up like a page, and the table is under it. A file to read grows over it instead, so there it stays where it is until it is covered. */
   const liftOff = (node: HTMLElement) => {
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (desk.book) {
       node.style.zIndex = '2';
-      return { duration: still ? 0 : 280 };
+      return { duration: still.matches ? 0 : 150 };
     }
     return {
-      duration: still ? 0 : 460,
+      duration: still.matches ? 0 : 230,
       easing: cubicIn,
       css: (_t: number, gone: number) => `transform: translate(${gone * 34}vw, calc(${gone * -100}vh - ${gone * 19}vw)) rotate(${gone * 15}deg)`,
     };
@@ -144,7 +144,7 @@
   {#if again}
     <section class="open-again" aria-label="Go on">
       {#if left}
-        <button class="table-below" onclick={() => desk.backToTable()}>
+        <button class="table-below nick" onclick={() => desk.backToTable()}>
           <span class="name">Back to your pages</span>
           <span class="more">{below ? `${count(below, 'page')} from ${count(filesOn(desk.table).filter((f) => f.pages.length).length, 'file')}` : 'All were removed. Undo is there.'}</span>
         </button>
@@ -479,9 +479,9 @@
     gap: 12px 20px;
   }
   .go .button {
+    --cut: 15px;
     min-height: 60px;
     padding: 0 30px;
-    border-radius: 13px;
     font-size: 21px;
   }
   .go .second {
@@ -558,7 +558,7 @@
     margin: 12px var(--away) 12px 0;
     padding: 12px;
     background: var(--violet-deep);
-    border-radius: var(--corner-l);
+    border-radius: var(--corner);
   }
   .again .words {
     grid-area: 2 / 1 / 3 / 2;
@@ -578,13 +578,12 @@
     width: 100%;
     margin-bottom: 8px;
     padding: 12px 14px;
-    background: var(--light);
+    --fill: var(--light);
     color: var(--on-light);
-    border-radius: 13px;
     text-align: left;
   }
   .table-below:hover {
-    background: var(--light-hover);
+    --fill: var(--light-hover);
   }
   .name,
   .more {
@@ -608,7 +607,6 @@
     min-width: 0;
     min-height: 54px;
     padding: 5px 12px;
-    border-radius: var(--corner);
     text-align: left;
   }
   .file .more {
@@ -620,7 +618,6 @@
     place-items: center;
     width: 44px;
     height: 44px;
-    border-radius: var(--corner);
     color: var(--on-violet-soft);
   }
   .file:hover,
@@ -730,7 +727,7 @@
     width: fit-content;
     margin-top: 10px;
     padding: 0 18px;
-    border-radius: 10px;
+    border-radius: var(--corner);
     background: var(--light);
     color: #14181b;
     text-decoration: none;
@@ -742,7 +739,7 @@
     margin: 0 var(--side) 72px;
     padding: clamp(22px, 3vw, 36px);
     background: var(--violet-deep);
-    border-radius: var(--corner-l);
+    border-radius: var(--corner);
   }
   .build svg {
     flex: none;

@@ -83,19 +83,19 @@
     transform: rotate(var(--turn));
     transform-box: fill-box;
     transform-origin: 50% 50%;
-    animation: drift 560ms calc(160ms + var(--at)) cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+    animation: drift 320ms calc(80ms + var(--at)) cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
   }
   .far,
   .near {
     transform-origin: 230px 206px;
-    animation: glow 620ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+    animation: glow 340ms cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
   }
   /* Its sides unfold from the page. */
   .left,
   .right {
     transform-box: fill-box;
     transform-origin: 100% 50%;
-    animation: unfold 480ms 160ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+    animation: unfold 260ms 80ms cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
   }
   .right {
     transform-origin: 0 50%;

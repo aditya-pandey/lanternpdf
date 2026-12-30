@@ -95,7 +95,7 @@
     position: absolute;
     top: 0;
     left: 0;
-    transition: transform var(--move);
+    transition: transform var(--slide);
     contain: layout style;
   }
   .carried {
@@ -130,7 +130,7 @@
     position: relative;
     display: block;
     background: var(--paper);
-    transition: transform var(--move), box-shadow var(--move), width var(--move), height var(--move);
+    transition: transform var(--move), box-shadow var(--move), width var(--slide), height var(--slide);
   }
   @media (forced-colors: active) {
     .sheet {
@@ -188,7 +188,7 @@
   .label span {
     display: inline-block;
     padding: 0 9px;
-    border-radius: 6px;
+    border-radius: var(--corner);
   }
   .label b {
     font-weight: 700;

@@ -47,8 +47,9 @@
     padding: 5px;
     background: var(--bar);
     color: var(--bar-ink);
-    border-radius: 17px;
+    border-radius: var(--corner);
     outline: 2px solid var(--table);
+    box-shadow: var(--lift);
   }
   p {
     margin: 0;
@@ -76,7 +77,6 @@
     min-width: 64px;
     min-height: 60px;
     padding: 0 8px;
-    border-radius: 12px;
     font-size: 15px;
     line-height: 1.2;
     white-space: nowrap;

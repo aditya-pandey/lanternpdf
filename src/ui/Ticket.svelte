@@ -3,6 +3,7 @@
   import { alsoPictures, changes, count, filesOn, losses, sentence, size, sizeNote, type Line } from '../core/words.ts';
   import type { Desk } from './desk.svelte.ts';
   import Chip from './Chip.svelte';
+  import { still } from './motion.ts';
   import Icon from './Icon.svelte';
   import SizeChoice from './SizeChoice.svelte';
 
@@ -39,6 +40,19 @@
     open = false;
     return true;
   }
+
+  /** A streak of light over the button that was pressed. Another button takes its place at once, so there it goes on from where it was. */
+  let lit = -Infinity;
+  function streak(node: HTMLElement) {
+    const gone = performance.now() - lit;
+    if (gone > 240 || still.matches) return;
+    node.animate([{ backgroundPosition: '-150% 0' }, { backgroundPosition: '250% 0' }], { duration: 240, pseudoElement: '::after' }).currentTime = gone;
+  }
+  function make(node: HTMLElement) {
+    lit = performance.now();
+    streak(node);
+    void desk.make();
+  }
   const lines = $derived(changes(desk.table));
   const outputs = $derived(files(desk.table).length);
   const warnings = $derived(losses(desk.table));
@@ -63,7 +77,7 @@
   </li>
 {/snippet}
 
-<aside class={{ open }} aria-label="Job ticket" inert={!!desk.book || !!desk.scanning || desk.atHome}>
+<aside class={['nick', { open }]} aria-label="Job ticket" inert={!!desk.book || !!desk.scanning || desk.atHome}>
   <button class="pull" bind:this={pull} aria-expanded={open} onclick={() => (open = !open)}>{#if open}Close ticket{:else if warnings.length}<span class="words"><span class="words">{'Job ticket, '}</span>{count(warnings.length, 'warning')}</span>{:else}<span class="words">Job ticket</span>{/if}<Icon name={open ? 'drop' : 'up'} /></button>
 
   <div class="body">
@@ -136,11 +150,11 @@
     </section>
   </div>
 
-  <footer class="on-violet">
+  <footer class="on-violet nick">
     {#if work.state === 'working'}
       <p>{stage}</p>
       {#if work.done}<progress max={work.of} value={work.done}></progress>{:else}<progress></progress>{/if}
-      <button class="button main" onclick={() => desk.cancel()}>Stop</button>
+      <button class="button main nick" {@attach streak} onclick={() => desk.cancel()}>Stop</button>
     {:else if work.state === 'ready'}
       <p class={['result', { missed }]}>
         <strong>{size(total)}{#if work.files.length > 1}{' '}<small>in {count(work.files.length, 'file')}</small>{/if}</strong>
@@ -149,11 +163,11 @@
         {#if blackouts}<span>{count(blackouts, 'black-out')} checked: solid black, no text behind {blackouts === 1 ? 'it' : 'them'}.</span>{/if}
         {#if also}<span>{also}</span>{/if}
       </p>
-      <button class={['button', 'main', { missed }]} onclick={() => desk.save()}>{desk.saving && desk.host.share ? 'One moment' : work.saved ? 'Save again' : missed ? 'Save anyway' : 'Save'}</button>
+      <button class={['button', 'main', 'nick', { missed }]} {@attach streak} onclick={() => desk.save()}>{desk.saving && desk.host.share ? 'One moment' : work.saved ? 'Save again' : missed ? 'Save anyway' : 'Save'}</button>
       {#if desk.host.share}<button class="button share" onclick={() => desk.share()}><Icon name="share" />Share</button>{/if}
     {:else}
       <p>{outputs ? sentence(desk.table) : 'No pages left. Undo brings them back.'}</p>
-      <button class={['button', 'main', { off: !outputs }]} aria-disabled={!outputs} onclick={() => desk.make()}>Export {outputs > 1 ? `${outputs} PDFs` : 'PDF'}</button>
+      <button class={['button', 'main', 'nick', { off: !outputs }]} aria-disabled={!outputs} onclick={(e) => make(e.currentTarget)}>Export {outputs > 1 ? `${outputs} PDFs` : 'PDF'}</button>
     {/if}
     <small>{work.state === 'ready' && desk.host.share ? 'It leaves this device only when you share it' : 'Nothing leaves this device'}</small>
     {#if desk.kept !== 'yes'}<small>These pages are not kept when you close</small>{/if}
@@ -168,8 +182,9 @@
     height: calc(100% - 24px);
     margin: 12px 12px 12px 0;
     overflow: hidden;
-    background: var(--ticket);
-    border-radius: var(--corner-l);
+    --cut: 0px;
+    --fill: var(--ticket);
+    border-radius: var(--corner);
   }
   .pull {
     display: none;
@@ -202,7 +217,6 @@
     margin: 0 -8px;
     padding: 0 8px;
     min-height: 48px;
-    border-radius: var(--corner);
     text-align: left;
   }
   .sources button:hover:not(:disabled),
@@ -232,7 +246,6 @@
     min-height: 44px;
     margin: -5px -8px;
     padding: 0 8px;
-    border-radius: var(--corner);
     text-align: left;
     text-decoration: underline;
     text-decoration-color: var(--edge);
@@ -317,9 +330,10 @@
   footer {
     margin: 8px;
     padding: 18px 16px 14px;
-    background: var(--violet);
+    --cut: 18px;
+    --fill: var(--violet);
     color: var(--on-violet);
-    border-radius: 14px;
+    border-radius: var(--corner);
   }
   footer p {
     margin: 0 0 14px;
@@ -357,12 +371,22 @@
     width: 100%;
     min-height: 54px;
     margin-bottom: 10px;
-    background: var(--light);
+    --cut: 14px;
+    --fill: var(--light);
+    position: relative;
     color: var(--on-light);
     font-size: 19px;
   }
   .main:hover {
-    background: var(--light-hover);
+    --fill: var(--light-hover);
+  }
+  .main::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.85) 50%, transparent 65%) -150% 0 / 60% 100% no-repeat;
+    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+    pointer-events: none;
   }
   .main.missed {
     background: none;
@@ -445,8 +469,9 @@
       min-height: 0;
       max-height: 82vh;
       margin: 0;
-      background: var(--violet);
-      border-radius: var(--corner-l) var(--corner-l) 0 0;
+      --cut: 18px;
+      --fill: var(--violet);
+      border-radius: 0;
     }
     .pull {
       display: flex;
@@ -468,7 +493,6 @@
     .open .body {
       display: block;
       background: var(--ticket);
-      border-radius: var(--corner-l) var(--corner-l) 0 0;
     }
     footer {
       display: grid;
@@ -477,6 +501,7 @@
       gap: 0 16px;
       margin: 0;
       padding: 2px 16px calc(14px + env(safe-area-inset-bottom));
+      --cut: 0px;
       border-radius: 0;
     }
     .open footer {
