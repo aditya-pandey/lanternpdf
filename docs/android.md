@@ -82,7 +82,7 @@ Google wants to know who makes the apps that people install from outside its sto
 
 ## Check it
 
-`node scripts/walk-android.mjs` uses the app on a phone the way a person does, together with a second app that shares files both ways. Build the test app first. It takes about ten minutes. Name one or more of `opener`, `in`, `out`, `cloud`, `reader`, `edit`, `guard`, `scan` and `life` to walk only those.
+`node scripts/walk-android.mjs` uses the app on a phone the way a person does, together with a second app that shares files both ways. Build the test app first. It takes about ten minutes. Name one or more of `opener`, `in`, `out`, `cloud`, `crop`, `reader`, `edit`, `guard`, `scan` and `life` to walk only those.
 
 It uses the phone that `adb devices` calls `emulator-5554`, or the one in `LANTERN_PDF_PHONE`. It touches only the two test apps and files called "LPwalk …".
 

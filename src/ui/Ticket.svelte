@@ -7,11 +7,12 @@
   import Icon from './Icon.svelte';
   import SizeChoice from './SizeChoice.svelte';
 
-  let { desk, onlift }: { desk: Desk; onlift: (pages: string[]) => void } = $props();
+  let { desk, onlift, onpick }: { desk: Desk; onlift: (pages: string[]) => void; onpick: () => void } = $props();
   const main = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl';
   const KEYS = [
     ['Arrows', 'Move between pages'],
     ['Space', 'Lift a page'],
+    ['P', 'Pick pages by number'],
     ['M, then Enter', 'Choose a gap, then place'],
     ['C', 'Cut before this page, or join'],
     ['R', 'Turn right'],
@@ -55,6 +56,8 @@
   }
   const lines = $derived(changes(desk.table));
   const outputs = $derived(files(desk.table).length);
+  /** Next to the button for the lifted pages, this one has to say that it means all of them. */
+  const all = $derived(desk.hand.size > 0 && desk.hand.size < desk.pageItems.length);
   const warnings = $derived(losses(desk.table));
   const forced = $derived(isBlackedOut(desk.table));
   const work = $derived(desk.work);
@@ -77,7 +80,7 @@
   </li>
 {/snippet}
 
-<aside class={['nick', { open }]} aria-label="Job ticket" inert={!!desk.book || !!desk.scanning || desk.atHome}>
+<aside class={['nick', { open, under: desk.hand.size }]} aria-label="Job ticket" inert={!!desk.book || !!desk.scanning || desk.atHome}>
   <button class="pull" bind:this={pull} aria-expanded={open} onclick={() => (open = !open)}>{#if open}Close ticket{:else if warnings.length}<span class="words"><span class="words">{'Job ticket, '}</span>{count(warnings.length, 'warning')}</span>{:else}<span class="words">Job ticket</span>{/if}<Icon name={open ? 'drop' : 'up'} /></button>
 
   <div class="body">
@@ -102,6 +105,7 @@
           </li>
         {/each}
       </ul>
+      {#if desk.pageItems.length > 1}<button class="by-number" onclick={() => ((open = false), onpick())}>Pick pages by number</button>{/if}
     </section>
 
     <section>
@@ -158,7 +162,7 @@
     {:else if work.state === 'ready'}
       <p class={['result', { missed }]}>
         <strong>{size(total)}{#if work.files.length > 1}{' '}<small>in {count(work.files.length, 'file')}</small>{/if}</strong>
-        {work.saved ?? (missed ? notes[0] : `${count(work.files.length, 'file')} built and checked.`)}
+        {work.saved ?? (missed ? notes[0] : desk.apart ? `New PDF with ${count(work.files[0]!.pages, 'page')}, built and checked.` : `${count(work.files.length, 'file')} built and checked.`)}
         {#each missed && !work.saved ? notes.slice(1) : notes as note}<span>{note}</span>{/each}
         {#if blackouts}<span>{count(blackouts, 'black-out')} checked: solid black, no text behind {blackouts === 1 ? 'it' : 'them'}.</span>{/if}
         {#if also}<span>{also}</span>{/if}
@@ -167,7 +171,7 @@
       {#if desk.host.share}<button class="button share" onclick={() => desk.share()}><Icon name="share" />Share</button>{/if}
     {:else}
       <p>{outputs ? sentence(desk.table) : 'No pages left. Undo brings them back.'}</p>
-      <button class={['button', 'main', 'nick', { off: !outputs }]} aria-disabled={!outputs} onclick={(e) => make(e.currentTarget)}>Export {outputs > 1 ? `${outputs} PDFs` : 'PDF'}</button>
+      <button class={['button', 'main', 'nick', { off: !outputs }]} aria-disabled={!outputs} onclick={(e) => make(e.currentTarget)}>Export {outputs > 1 ? `${outputs} PDFs` : all ? 'all pages' : 'PDF'}</button>
     {/if}
     <small>{work.state === 'ready' && desk.host.share ? 'It leaves this device only when you share it' : 'Nothing leaves this device'}</small>
     {#if desk.kept !== 'yes'}<small>These pages are not kept when you close</small>{/if}
@@ -220,6 +224,7 @@
     text-align: left;
   }
   .sources button:hover:not(:disabled),
+  .by-number:hover,
   .lines button:hover {
     background: var(--hover);
   }
@@ -242,6 +247,7 @@
     padding: 5px 0;
     overflow-wrap: anywhere;
   }
+  .by-number,
   .lines button {
     min-height: 44px;
     margin: -5px -8px;
@@ -545,6 +551,13 @@
     }
     .share + small {
       grid-column: 1 / -1;
+    }
+  }
+
+  /* The bar for lifted pages stands on it, and needs its room below the header. */
+  @media (max-width: 760px) and (min-height: 481px) {
+    .under {
+      max-height: min(82vh, 100vh - 212px);
     }
   }
 

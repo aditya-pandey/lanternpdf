@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Corners, Look } from '../src/core/recipe.ts';
+import type { Corners, Crop, Look } from '../src/core/recipe.ts';
 import type { Arrived } from '../src/host/bridge.ts';
 import { Sitting, type Draft, type Made } from '../src/ui/scan.svelte.ts';
 
@@ -11,11 +11,11 @@ const photo = (name: string): Arrived => ({ name, read: async () => new Blob([na
 function setUp({ once = false, camera = [] as Arrived[][], already = 0 } = {}) {
   const bitmap = () => ({ close: vi.fn(), width: 10, height: 10 }) as unknown as ImageBitmap;
   const calls: string[] = [];
-  const laid: { photo: string; look: Look; pdf: string; corners: Corners }[] = [];
+  const laid: { photo: string; look: Look; pdf: string; corners: Corners; crop?: Crop }[] = [];
   /** Photos that would come back if the browser were closed now. */
   const kept = new Map<string, Draft>();
   const [said, failed, fixed]: [string[], string[], string[]] = [[], [], []];
-  const state = { hired: 0, closed: 0, sure: true, crash: '' as string, refuse: '' as string, holds: '', ended: 0, tight: 0, slow: Promise.resolve(), stores: true, keeps: true };
+  const state = { hired: 0, closed: 0, sure: true, crash: '' as string, refuse: '' as string, holds: '', ended: 0, tight: 0, slow: Promise.resolve(), stores: true, keeps: true, on: false };
   const crash = (name: string) => {
     calls.push(name);
     if (state.crash !== name) return;
@@ -37,7 +37,8 @@ function setUp({ once = false, camera = [] as Arrived[][], already = 0 } = {}) {
             state.holds = name;
             return { size: { width: 300, height: 400 }, picture: bitmap(), corners: look ? found : null, sure: look && state.sure };
           },
-          show: async (_: Corners, look: Look) => (crash(`show ${look} ${state.holds}`), bitmap()),
+          seek: async () => (crash(`seek ${state.holds}`), { corners: found, sure: state.sure }),
+          show: async (_: Corners, look: Look, crop: Crop | null) => (crash(`show ${look} ${state.holds}${crop ? ' cropped' : ''}`), bitmap()),
           page: async (_: Corners, look: Look) => {
             crash(`page ${look} ${state.holds}`);
             const page = new Blob([`${state.holds} ${look}`]);
@@ -56,16 +57,16 @@ function setUp({ once = false, camera = [] as Arrived[][], already = 0 } = {}) {
       return id;
     },
     drop: (id) => void kept.delete(id),
-    lay: async ({ photo, look, pdf, corners, draft, done }: Made) => {
+    lay: async ({ photo, look, pdf, corners, crop, draft, done }: Made) => {
       if (state.refuse) throw new Error(state.refuse);
-      laid.push({ photo: await photo.text(), look, pdf: await pdf.text(), corners });
+      laid.push({ photo: await photo.text(), look, pdf: await pdf.text(), corners, ...(crop && { crop }) });
       if (draft) kept.delete(draft);
       if (state.keeps) done?.();
     },
     say: (text) => said.push(text),
     fail: (text) => failed.push(text),
     fixed: (start) => fixed.push(start),
-    end: () => void state.ended++,
+    end: (on) => (state.ended++, void (state.on = on)),
   }, already);
   return { sitting, calls, laid, said, failed, fixed, state, kept };
 }
@@ -594,5 +595,89 @@ describe('leaving', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(sitting.hand).toBeNull();
     expect(state.hired).toBe(0);
+  });
+});
+
+describe('cropping', () => {
+  const part: Crop = { x: 0.1, y: 0.2, width: 0.5, height: 0.25 };
+  /** Opened from the table, as a picture that is only there to be cropped. */
+  const direct = { look: 'photo' as const, direct: true, unsought: true };
+  const opened = async () => {
+    const all = setUp({ once: true });
+    all.sitting.take([photo('a')], direct);
+    await inHand(all.sitting, 'a');
+    await flat(all.sitting);
+    return all;
+  };
+
+  it('a page that was laid flat can be cropped further, and turning it turns the part', async () => {
+    const { sitting, laid, calls } = setUp();
+    sitting.take([photo('a')]);
+    await inHand(sitting, 'a');
+    sitting.straighten();
+    await flat(sitting);
+    sitting.frame();
+    expect(sitting.step).toBe('crop');
+    sitting.keepOnly(part);
+    await flat(sitting);
+    // The frame lies on the whole page.
+    expect(calls.at(-1)).toBe('show colour a');
+    sitting.framed();
+    await vi.waitFor(() => expect(calls.at(-1)).toBe('show colour a cropped'));
+    sitting.turn();
+    expect(sitting.hand!.crop).toEqual({ x: 0.55, y: 0.1, width: 0.25, height: 0.5 });
+    await sitting.finish();
+    expect(laid[0]!.crop).toEqual({ x: 0.55, y: 0.1, width: 0.25, height: 0.5 });
+  });
+  it('calling it off brings the old part back, and moved corners let go of it', async () => {
+    const { sitting } = setUp();
+    sitting.take([photo('a')], { crop: part });
+    await inHand(sitting, 'a');
+    sitting.straighten();
+    sitting.frame();
+    sitting.keepOnly(null);
+    sitting.framed(false);
+    expect(sitting.hand!.crop).toEqual(part);
+    sitting.back();
+    sitting.move(whole);
+    expect(sitting.hand!.crop).toBeNull();
+  });
+  it('a picture from the table is cropped at once, keeps its colours, and the next one may come', async () => {
+    const { sitting, laid, state, calls } = await opened();
+    expect([sitting.step, calls]).toEqual(['crop', ['take a', 'show photo a']]);
+    sitting.keepOnly(part);
+    await sitting.finish();
+    expect(laid).toEqual([{ photo: 'a', look: 'photo', pdf: 'a photo', corners: whole, crop: part }]);
+    expect(state).toMatchObject({ ended: 1, on: true });
+  });
+  it('a picture that nobody changed is not made anew', async () => {
+    const { sitting, laid, state } = await opened();
+    sitting.keepOnly(part);
+    sitting.keepOnly({ x: 0, y: 0, width: 1, height: 1 });
+    await sitting.finish();
+    expect([laid, state.ended, state.on]).toEqual([[], 1, true]);
+  });
+  it('closing it changes nothing and calls off the ones after it', async () => {
+    const { sitting, laid, state } = await opened();
+    sitting.keepOnly(part);
+    sitting.leave();
+    await vi.waitFor(() => expect(state.ended).toBe(1));
+    expect([laid, state.on]).toEqual([[], false]);
+  });
+  it('a page that could not be made comes back changed, and a second try makes it', async () => {
+    const { sitting, laid, state } = await opened();
+    sitting.keepOnly(part);
+    state.refuse = 'no room';
+    await sitting.finish();
+    await vi.waitFor(() => expect(sitting.hand?.crop).toEqual(part));
+    state.refuse = '';
+    await sitting.finish();
+    expect(laid.map((one) => one.crop)).toEqual([part]);
+  });
+  it('its paper is looked for once somebody wants it straight', async () => {
+    const { sitting } = await opened();
+    sitting.back();
+    await vi.waitFor(() => expect(sitting.hand!.corners).toEqual(found));
+    expect(sitting.hand).toMatchObject({ look: 'colour', crop: null });
   });
 });

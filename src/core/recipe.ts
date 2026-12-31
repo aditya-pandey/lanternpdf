@@ -34,11 +34,21 @@ export interface Corner {
 export type Corners = [Corner, Corner, Corner, Corner];
 export type Look = 'colour' | 'grey' | 'black' | 'photo';
 
+/** The part of a flat page that was kept, as fractions of it. Turning the page turns this too. */
+export interface Crop {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** How a page was made from a photo. The photo is kept, so the page can be made again. */
 export interface Scan {
   photo: Id;
   corners: Corners;
   look: Look;
+  /** Missing when all of the flat page was kept. */
+  crop?: Crop;
 }
 
 export interface Source {
@@ -237,6 +247,11 @@ function same(a: Table, b: Table): boolean {
       return item.id === other.id && item.turn === other.turn && item.marks === other.marks;
     })
   );
+}
+
+/** Some pages of the table as one file, in the order of the table. */
+export function partOf(table: Table, ids: ReadonlySet<Id>): Table {
+  return { ...table, items: table.items.filter((i) => i.kind === 'page' && ids.has(i.id)) };
 }
 
 /** The files an export will make: the pages between cuts. */

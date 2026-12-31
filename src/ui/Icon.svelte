@@ -31,6 +31,8 @@
     type: 'M2.5 6V3h9v3M7 3v14M5 17h4M13 7h4M15 7v10M13 17h4',
     note: 'M3 3h14v10.500H9.500L6 17v-3.500H3z',
     water: 'M10 2C7 6 4.500 9 4.500 12a5.500 5.500 0 0 0 11 0C15.500 9 13 6 10 2Z',
+    crop: 'M5.5 1v13.500H19M1 5.500h13.500V19',
+    out: 'M10.500 3H3v14.500h12V10M9 11l8-8M12.500 2.500h5V7.500',
     corners: 'M2.5 7V2.5H7M13 2.5h4.5V7M17.5 13v4.5H13M7 17.5H2.5V13',
   } as const;
   export type IconName = keyof typeof PATHS;

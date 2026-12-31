@@ -1,5 +1,5 @@
 // Walks through the Android app on a virtual or a real phone, together with a second app that shares files both ways:
-//   npm run android -- --test && node scripts/walk-android.mjs [opener] [in] [out] [cloud] [guard] [edit] [scan] [life]
+//   npm run android -- --test && node scripts/walk-android.mjs [opener] [in] [out] [cloud] [crop] [guard] [edit] [scan] [life]
 // It needs a phone that `adb devices` shows. On a real one it only adds and removes the two test apps and files called "LPwalk ...".
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -48,6 +48,8 @@ async function fresh() {
   await open();
 }
 const press = (name) => page.getByRole('button', { name, exact: typeof name === 'string' }).first().click();
+/** While a page is lifted, its name says that all pages go out. */
+const EXPORT = /^Export (PDF|all pages)$/;
 /** On a phone it is in the menu of the reader. */
 const arrange = async () => { await press('More'); await page.locator('.reader .arrange').click(); };
 const order = () => page.evaluate(() => [...document.querySelectorAll('.cell .label')].map((e) => e.textContent.replace(/\s/g, '')).join(' '));
@@ -203,7 +205,7 @@ const parts = {
     await page.waitForSelector('[data-page]');
     const exported = async (name) => { await press(name); await page.getByRole('button', { name: 'Share' }).waitFor(); };
     await check('an export waits for a choice, and is saved whole', async () => {
-      await exported('Export PDF');
+      await exported(EXPORT);
       must(ours(), 'a window opened by itself');
       await press('Save');
       await phone.tap(/^save$/i);
@@ -457,7 +459,7 @@ const parts = {
     await until('two pages', async () => (await order()) === 'A1 B1');
     /** Exports and saves to the slow place, and comes back while the file is still on its way there. */
     const save = async () => {
-      if (!(await page.getByRole('button', { name: 'Share' }).count())) await press('Export PDF');
+      if (!(await page.getByRole('button', { name: 'Share' }).count())) await press(EXPORT);
       await page.getByRole('button', { name: 'Share' }).waitFor();
       await press(/^Save/);
       await until('the save window', () => !ours());
@@ -591,6 +593,46 @@ const parts = {
     shell('pm clear com.android.documentsui');
   },
 
+  async crop() {
+    await fresh();
+    hand('LPwalk%20photo.jpg', { type: 'image/jpeg' });
+    await until('the picture', async () => (await order()) === 'A1');
+    const shapes = async (file) => (await PDFDocument.load(phone.bytes(file))).getPages().map((p) => p.getWidth() / p.getHeight());
+    await check('a picture is cropped by finger, and only that part goes out as a new PDF', async () => {
+      await press('Crop it');
+      const frame = page.locator('.scan').getByRole('button', { name: 'Frame', exact: true });
+      await frame.waitFor();
+      const whole = await frame.boundingBox();
+      const edge = await page.locator('.scan').getByRole('button', { name: 'Bottom edge', exact: true }).boundingBox();
+      const [x, y] = [edge.x + edge.width / 2, edge.y + edge.height / 2];
+      const touch = await page.context().newCDPSession(page);
+      const send = (type, points) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+      await send('touchStart', [{ x, y }]);
+      for (let n = 1; n <= 8; n++) await send('touchMove', [{ x, y: y - (whole.height / 2) * (n / 8) }]);
+      await send('touchEnd', []);
+      const now = await frame.boundingBox();
+      must(Math.abs(now.height - whole.height / 2) < 4, `the frame is ${now.height} high instead of ${whole.height / 2}`);
+      writeFileSync(`${out}/crop.png`, phone.picture());
+      await page.locator('.scan').getByRole('button', { name: 'Done', exact: true }).click();
+      await page.locator('.scan').waitFor({ state: 'detached' });
+      await page.keyboard.press('p');
+      await page.locator('#pick-pages').fill('1');
+      await press('Pick');
+      await page.getByRole('button', { name: /^New PDF with 1 page$/ }).click();
+      await page.getByRole('button', { name: 'Share' }).waitFor();
+      writeFileSync(`${out}/crop-new.png`, phone.picture());
+      await press(/^Save/);
+      await phone.tap(/^save$/i);
+      const saved = page.locator('.result', { hasText: /Saved LPwalk photo.*\.pdf\./ });
+      await saved.waitFor();
+      const file = shell('ls /sdcard/Download/LPwalk\\ photo*.pdf').trim();
+      const [shape] = await shapes(file);
+      must(Math.abs(shape - (whole.width / whole.height) * 2) < 0.06, `its shape is ${shape}`);
+      same(await problems(), [], 'afterwards');
+      return file;
+    });
+  },
+
   async guard() {
     await fresh();
     await check('an app that dies while it hands over a file takes nothing down with it', async () => {
@@ -607,7 +649,7 @@ const parts = {
       hand('LPwalk%20bill.pdf');
       await page.waitForSelector('.reader .leaf.drawn');
       await arrange();
-      await press('Export PDF');
+      await press(EXPORT);
       await press('Save');
       await phone.tap(/^save$/i);
       await page.locator('.result', { hasText: /Saved LPwalk bill edited/ }).waitFor();
@@ -796,7 +838,7 @@ const parts = {
       must(!(await page.evaluate(() => window.mark)), 'it is still the old page');
     });
     await check('the app is closed while the save window is open, and the file is saved all the same', async () => {
-      await press('Export PDF');
+      await press(EXPORT);
       await page.getByRole('button', { name: 'Save' }).waitFor();
       await press('Save');
       await until('the save window', () => !ours());
@@ -865,7 +907,7 @@ const parts = {
       await fresh();
       hand('LPwalk%20big.jpg,LPwalk%20big2.jpg', { type: 'image/jpeg' });
       await until('two pages', async () => (await order()) === 'A1 B1');
-      await press('Export PDF');
+      await press(EXPORT);
       await page.getByRole('button', { name: 'Save' }).waitFor();
       try {
         // Root may use the last blocks, and the app may not.

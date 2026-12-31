@@ -12,9 +12,11 @@
   let view: HTMLDivElement;
   let sheet: HTMLDivElement;
   let canvas: HTMLCanvasElement;
-  let wide = $state(0);
+  /** It covers the table, whose size is known. So its bars have their final form at once, and the page does not jump. */
+  const over = document.querySelector('.middle');
+  let wide = $state(over?.clientWidth ?? 0);
   let tall = $state(0);
-  let high = $state(0);
+  let high = $state(over?.clientHeight ?? 0);
   /** The zoom somebody chose. Until then the page starts at a size that suits the window. */
   let asked = $state<number | null>(null);
   /** Little height, as on a phone held sideways. Then the page gets nearly all of it. */

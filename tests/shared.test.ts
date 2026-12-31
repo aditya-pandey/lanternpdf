@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { linkIntoTags, sameLogo, scannedSpread, spread } from '../fixtures/tricky.ts';
-import { apply, emptyTable, type Op, type PageItem, type Source } from '../src/core/recipe.ts';
+import { apply, emptyTable, partOf, type Op, type PageItem, type Source } from '../src/core/recipe.ts';
 import { bytesSource, type Pdfium } from '../src/engine/pdfium.ts';
 import { compile } from '../src/export/compile.ts';
 import { requestsFor } from '../src/export/request.ts';
@@ -83,4 +83,19 @@ it('a double page cut into two files, or dropped in twice, keeps its words hidde
       expect((await verify(engine, bytes, request, sources)).problems).toEqual([]);
     }
   }
+});
+
+it('a page that goes out on its own does not give away what is blacked out on the table it comes from', async () => {
+  const facts = { formFields: false, bookmarks: false, signatures: false, attachments: false };
+  const table = ([
+    { do: 'add', sources: [{ id: 'a', place: 0, name: 'a.pdf', bytes: 1, pages: [{ width: 400, height: 500 }, { width: 400, height: 500 }], facts }], pages: [0, 1].map((index) => ({ kind: 'page', id: `a${index}`, source: 'a', index, turn: 0, marks: [] })), before: null },
+    { do: 'mark', page: 'a0', mark: box },
+  ] as Op[]).reduce(apply, emptyTable);
+  const sources = new Map([['a', engine.open(bytesSource(spread(SECRET, true)))]]);
+  const [request, ...more] = requestsFor(partOf(table, new Set(['a1'])), table);
+  expect(more).toEqual([]);
+  expect(request).toMatchObject({ scrub: true, pages: [{ index: 1 }], elsewhere: [{ index: 0 }] });
+  const bytes = await compile(engine, sources, structuredClone(request!), lossless);
+  expect(await findSecret(engine, bytes, SECRET)).toEqual([]);
+  expect((await verify(engine, bytes, request!, sources)).problems).toEqual([]);
 });

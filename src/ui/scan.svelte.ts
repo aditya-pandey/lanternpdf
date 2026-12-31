@@ -1,8 +1,8 @@
 /** One sitting at the scanner: photos that wait, the one in the hand, and pages on their way to the table. */
-import type { Corners, Look } from '../core/recipe.ts';
+import type { Corners, Crop, Look } from '../core/recipe.ts';
 import type { Draft } from '../core/session.ts';
 import { count } from '../core/words.ts';
-import { quartersOf, quarterTurns, usable, WHOLE } from '../engine/flatten.ts';
+import { quartersOf, quarterTurns, turnCrop, usable, WHOLE } from '../engine/flatten.ts';
 import type { Size } from '../engine/pdfium.ts';
 import type { Remote } from '../engine/rpc.ts';
 import type { ScanWorker } from '../engine/scan.worker.ts';
@@ -15,6 +15,7 @@ export interface Made {
   photo: Blob;
   corners: Corners;
   look: Look;
+  crop: Crop | null;
   pdf: Blob;
   /** Let go once the page is on the table, and the table is stored. */
   draft?: string;
@@ -26,6 +27,10 @@ export interface Made {
 export interface Around {
   /** One page is made again. No other photo comes after it. */
   once: boolean;
+  /** Pictures of the table are cropped one after the other, each in a sitting of its own. This is where it stands among them. */
+  among?: { nth: number; of: number };
+  /** How many other pages show the same picture. They change along with it. */
+  copies?: number;
   hire(): { remote: Remote<ScanWorker>; close(): void };
   photograph(from: From): Promise<Arrived[]>;
   /** Stores an accepted photo at once, so that it comes back if the browser is closed before its page is made. Calls `stored` when that worked. */
@@ -36,7 +41,8 @@ export interface Around {
   fail(text: string): void;
   /** Takes back what `fail` said, by how it began. */
   fixed(start: string): void;
-  end(): void;
+  /** `on` when nobody called it off, so the next picture may come. */
+  end(on: boolean): void;
 }
 
 /** What is known of a photo before it is looked at. `turn` is how the page lies on the table. */
@@ -44,8 +50,13 @@ interface Before {
   corners?: Corners;
   look?: Look;
   turn?: number;
-  /** Quarters that are already in the corners. */
+  /** Quarters that are already in the corners and the crop. */
   turned?: number;
+  crop?: Crop | null;
+  /** It is only there to be cropped. */
+  direct?: boolean;
+  /** Nobody has looked for paper in it. */
+  unsought?: boolean;
 }
 interface Waiting {
   name: string;
@@ -67,6 +78,8 @@ interface Held {
   name: string;
   corners: Corners;
   look: Look;
+  /** The part of the flat page to keep. Null is all of it. */
+  crop: Crop | null;
   draft?: string;
   done?(): void;
   photo: Blob;
@@ -94,7 +107,9 @@ export class Sitting {
   /** The next one is first. */
   private waiting = $state.raw<Waiting[]>([]);
   hand = $state.raw<Held | null>(null);
-  step = $state<'corners' | 'look'>('corners');
+  step = $state<'corners' | 'look' | 'crop'>('corners');
+  /** Opened to be cropped, so the frame comes first, and Done there ends it. */
+  direct = $state(false);
   /** The flat page. */
   face = $state.raw<ImageBitmap | null>(null);
   /** A photo is being read and its paper looked for. */
@@ -113,6 +128,13 @@ export class Sitting {
 
   /** The photo that is being read. */
   private now: Waiting | null = null;
+  /** What was kept before the frame was opened. */
+  private before: Crop | null = null;
+  /** The picture as it came to be cropped. Without a change there is nothing to make anew. */
+  private asItWas = '';
+  /** Nobody has looked for paper in it yet. */
+  private unsought = false;
+  private completed = false;
   private accepted: number;
   private look: Look = 'colour';
   private engine: { remote: Remote<ScanWorker>; close(): void } | null = null;
@@ -127,7 +149,7 @@ export class Sitting {
   private early: { photo: Blob; key: string; pdf: Promise<Blob> } | null = null;
 
   /** `already` pages of this scan lie on the table since the last visit. */
-  constructor(private readonly around: Around, already = 0) {
+  constructor(readonly around: Around, already = 0) {
     this.laid = this.accepted = already;
   }
 
@@ -136,10 +158,10 @@ export class Sitting {
   }
   /** This photo is the first, second … of those that came together. */
   get nth() {
-    return this.begun;
+    return this.around.among?.nth ?? this.begun;
   }
   get of() {
-    return this.begun + this.waiting.length;
+    return this.around.among?.of ?? this.begun + this.waiting.length;
   }
   get more() {
     return this.waiting.length > 0;
@@ -167,7 +189,7 @@ export class Sitting {
   }
   /** Photos that were accepted before the browser was closed. */
   resume(drafts: Draft[]): void {
-    this.queue(drafts.map(({ id, name, photo, corners, look }) => ({ name, read: async () => photo, before: { corners, look }, draft: id, known: true })));
+    this.queue(drafts.map(({ id, name, photo, corners, look, crop }) => ({ name, read: async () => photo, before: { corners, look, crop }, draft: id, known: true })));
   }
   /** Photos that could not be read get another chance. */
   again(): void {
@@ -198,8 +220,8 @@ export class Sitting {
     this.waiting = [{ name: file.name, refused: file.refused, read: () => file.read(), done: () => file.done?.(), instead }, ...more, ...this.waiting];
     void this.bring();
   }
-  private asWaiting({ name, photo, corners, look, turned, draft, done }: Held): Waiting {
-    return { name, read: async () => photo, before: { corners, look, turned }, draft, done, known: true };
+  private asWaiting({ name, photo, corners, look, crop, turned, draft, done }: Held): Waiting {
+    return { name, read: async () => photo, before: { corners, look, crop, turned, direct: this.direct }, draft, done, known: true };
   }
 
   /** Goes on without this photo. */
@@ -233,7 +255,7 @@ export class Sitting {
         null,
         async (remote) => {
           this.held = null;
-          const taken = await remote.take(photo, !before?.corners);
+          const taken = await remote.take(photo, !before?.corners && !before?.direct);
           this.held = photo;
           return taken;
         },
@@ -244,11 +266,18 @@ export class Sitting {
       });
       if (round !== this.round) return picture.close();
       if (one.instead) this.drop(one.instead);
-      const [as, turn] = [before?.corners ?? corners ?? INSIDE, (before?.turn ?? 0) / 90];
+      const [as, turn] = [before?.corners ?? corners ?? (before?.direct ? WHOLE : INSIDE), ((before?.turn ?? 0) / 90) % 4];
       this.hand = {
         name: one.name, photo, size, picture, draft: one.draft, done: one.done, sure: sure || !!before?.corners, look: before?.look ?? this.look,
-        corners: quarterTurns(as, turn), turned: ((before?.turned ?? quartersOf(as)) + turn) % 4,
+        crop: before?.crop ? turnCrop(before.crop, turn) : null, corners: quarterTurns(as, turn), turned: ((before?.turned ?? quartersOf(as)) + turn) % 4,
       };
+      this.direct = !!before?.direct;
+      if (this.direct) {
+        this.unsought = !!before!.unsought;
+        // One that comes back because its page could not be made is already changed.
+        this.asItWas ||= this.keyOf(this.hand);
+        return this.frame();
+      }
       this.step = 'corners';
       this.around.say(`${this.hand.sure ? 'Paper found. Check its corners.' : 'The edges of the paper are not clear. Set its corners yourself.'} Arrow keys move a corner, and Shift moves it faster.`);
     } catch (error) {
@@ -256,7 +285,7 @@ export class Sitting {
       const said = `${one.name}: ${why(error)}`;
       this.around.fail(said);
       // The page on the table stays as it is.
-      if (this.once) return this.end();
+      if (this.once) return (this.completed = true), this.end();
       if (one.instead) {
         this.waiting = [one.instead, ...this.waiting];
         this.begun--;
@@ -295,7 +324,8 @@ export class Sitting {
   // The page
 
   move(corners: Corners): void {
-    if (this.hand) this.hand = { ...this.hand, corners };
+    // The frame lay on another page.
+    if (this.hand) this.hand = { ...this.hand, corners, crop: null };
   }
   /** All of the photo, turned as the page is now. */
   whole(): void {
@@ -308,9 +338,45 @@ export class Sitting {
     void this.show();
   }
   back(): void {
-    if (!this.hand) return;
+    const { hand } = this;
+    if (!hand) return;
     this.step = 'corners';
     this.forgetFace();
+    if (this.unsought) void this.seek(hand);
+  }
+  /** A picture that came to be cropped may be paper after all. */
+  private async seek(hand: Held): Promise<void> {
+    this.unsought = false;
+    const found = await this.run(hand.photo, (remote) => remote.seek()).catch(() => null);
+    // Somebody may have moved a corner by now.
+    if (!found || this.hand !== hand || this.step !== 'corners') return;
+    this.hand = { ...hand, corners: quarterTurns(found.corners, hand.turned), sure: found.sure, look: this.look, crop: null };
+  }
+
+  // The frame around the part to keep
+
+  /** Shows the whole flat page again, with the frame on it. */
+  frame(): void {
+    const { hand } = this;
+    if (!hand) return;
+    this.before = hand.crop;
+    this.step = 'crop';
+    this.forgetFace();
+    void this.show();
+    this.around.say('Drag the frame to what you want to keep. Arrow keys move its edges, and Shift moves them faster.');
+  }
+  keepOnly(crop: Crop | null): void {
+    if (!this.hand) return;
+    const all = !crop || (crop.width > 0.999 && crop.height > 0.999);
+    this.hand = { ...this.hand, crop: all ? null : crop };
+  }
+  /** Goes on with the framed part. Without `yes` the part from before comes back. */
+  framed(yes = true): void {
+    if (!this.hand || this.step !== 'crop') return;
+    if (!yes) this.keepOnly(this.before);
+    this.step = 'look';
+    this.forgetFace();
+    void this.show();
   }
   choose(look: Look): void {
     if (!this.hand) return;
@@ -321,7 +387,10 @@ export class Sitting {
   /** A quarter to the right. */
   turn(): void {
     if (!this.hand) return;
-    this.hand = { ...this.hand, corners: quarterTurns(this.hand.corners, 1), turned: (this.hand.turned + 1) % 4 };
+    this.hand = { ...this.hand, corners: quarterTurns(this.hand.corners, 1), crop: this.hand.crop && turnCrop(this.hand.crop, 1), turned: (this.hand.turned + 1) % 4 };
+    this.before &&= turnCrop(this.before, 1);
+    // The frame must not lie over the page as it was.
+    if (this.step === 'crop') this.forgetFace();
     void this.show();
     this.around.say('Turned right.');
   }
@@ -331,15 +400,16 @@ export class Sitting {
     if (!hand) return;
     clearTimeout(this.rest);
     const nth = ++this.asked;
+    const framing = this.step === 'crop';
     this.drawing = true;
     try {
       // Somebody may have chosen again before it was this one's turn.
-      const face = await this.run(hand.photo, async (remote) => (nth === this.asked ? remote.show(hand.corners, hand.look) : null));
+      const face = await this.run(hand.photo, async (remote) => (nth === this.asked ? remote.show(hand.corners, hand.look, framing ? null : hand.crop) : null));
       if (!face) return;
       if (nth !== this.asked) return face.close();
       this.face?.close();
       this.face = face;
-      this.rest = setTimeout(() => void this.build(hand).catch(() => {}), RESTING);
+      if (!framing) this.rest = setTimeout(() => void this.build(hand).catch(() => {}), RESTING);
     } catch (error) {
       if (nth === this.asked) this.around.fail(`This page could not be shown. ${why(error)}`);
     } finally {
@@ -347,10 +417,13 @@ export class Sitting {
     }
   }
 
+  private keyOf({ corners, look, crop }: Held): string {
+    return JSON.stringify([corners, look, crop]);
+  }
   private build(hand: Held): Promise<Blob> {
-    const key = JSON.stringify([hand.corners, hand.look]);
+    const key = this.keyOf(hand);
     if (this.early?.photo !== hand.photo || this.early.key !== key) {
-      const pdf = this.run(hand.photo, (remote) => remote.page(hand.corners, hand.look));
+      const pdf = this.run(hand.photo, (remote) => remote.page(hand.corners, hand.look, hand.crop));
       const early = (this.early = { photo: hand.photo, key, pdf });
       // What went wrong once is tried again when the page is really wanted.
       pdf.catch(() => this.early === early && (this.early = null));
@@ -360,11 +433,11 @@ export class Sitting {
 
   /** Puts a page on the table. If that fails, its photo comes back with everything that was chosen for it. */
   private lay(hand: Held): Promise<boolean> {
-    const { name, photo, corners, look } = hand;
-    const draft = this.once ? undefined : this.around.keep({ id: hand.draft, name, photo, corners, look, nth: this.accepted++ }, () => hand.done?.());
+    const { name, photo, corners, look, crop } = hand;
+    const draft = this.once ? undefined : this.around.keep({ id: hand.draft, name, photo, corners, look, crop, nth: this.accepted++ }, () => hand.done?.());
     const failed = `${name} did not become a page`;
     const work = this.build(hand)
-      .then((pdf) => this.around.lay({ photo, corners, look, pdf, draft, done: () => hand.done?.() }))
+      .then((pdf) => this.around.lay({ photo, corners, look, crop, pdf, draft, done: () => hand.done?.() }))
       .then(
         () => {
           this.laid++;
@@ -401,16 +474,17 @@ export class Sitting {
 
   async finish(): Promise<void> {
     const { hand } = this;
-    if (this.finishing || (hand && this.step !== 'look')) return;
+    if (this.finishing || (hand && this.step !== 'look' && !(this.direct && this.step === 'crop'))) return;
     this.finishing = true;
     // The page stays in view until it is on the table.
-    if (hand) await this.lay(hand);
+    if (hand && !(this.direct && this.keyOf(hand) === this.asItWas)) await this.lay(hand);
     await this.pending;
     this.finishing = false;
     if (this.over) return;
     if (hand) this.release();
     // A page that failed on its way, or a photo that came in the meantime.
     if (this.more || this.hand || this.reading) return void this.bring();
+    this.completed = true;
     this.leave();
   }
 
@@ -441,7 +515,7 @@ export class Sitting {
     this.drop(...this.aside);
     this.release();
     this.dismiss();
-    this.around.end();
+    this.around.end(this.completed);
   }
 
   // The engine

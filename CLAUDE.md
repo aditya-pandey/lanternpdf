@@ -150,6 +150,11 @@ The app is the logo at work. `brand/DESIGN.md` has the whole system, `src/ui/tok
 - A browser opens its camera or a choice of files only inside the press of a button. `Sitting.photograph` and `next` must reach `host.photograph` without waiting for anything first.
 - A phone may close the browser while its camera is open. So `next` stores the accepted photo as a draft before it opens the camera (`Around.keep`), past every queue, and the draft goes only after the table is stored with its page. Afterwards the scan engine is closed, because the camera needs the memory.
 - A browser that runs out of memory reports it like a broken photo. So a photo that cannot be read gets a fresh engine once, and after that it waits for Try again (`Sitting.aside`). Close and Done ask before they let go of it. Never throw it away unasked.
+- Page numbers that are typed (`src/core/pick.ts`) are the labels under the pages, never positions. Whatever cannot be found is said, and then nothing is picked.
+- Whoever closes a field that has the keyboard changes `desk.focus` first and waits a `tick`. Otherwise the table takes the keyboard for its page.
+- A strong button is `.button.act`. Its colours written again by hand lose them under the pointer.
+- A crop (`Scan.crop`) is a part of the flat page, not other corners. It is cut only after the clean-up, so a part is lit as evenly as the whole, and it can be opened wider later.
+- A new PDF of the lifted pages (`desk.make(true)`) hears of every black-out on the table (`requestsFor(part, whole)`), also of pages that stay behind. Any other choice of pages throws its result away, so Save never saves an old choice.
 - Corners can be dragged anywhere, so they do not tell how a page was turned. `Held.turned` does.
 - A scanned page is a source of its own, and several share one letter. Name pages with `numberOf(source, index)`, never with `index + 1`, and count files by letter (`filesOn`).
 - `session` also holds the photos behind scans. They are no PDFs: never open them with PDFium (`desk.restore`).

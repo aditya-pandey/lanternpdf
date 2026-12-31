@@ -1,5 +1,5 @@
 /** Lays a photographed sheet flat: which shape it really has, and its pixels as seen from straight above. */
-import type { Corners } from '../core/recipe.ts';
+import type { Corners, Crop } from '../core/recipe.ts';
 import type { Pixels, Size } from './pdfium.ts';
 
 type Three = [number, number, number];
@@ -30,6 +30,13 @@ export const quarterTurns = (corners: Corners, n: number): Corners => corners.ma
 export function quartersOf(corners: Corners): number {
   const far = corners.map(({ x, y }) => x + y);
   return far.indexOf(Math.min(...far));
+}
+
+/** The same for the part that is kept: what was on the left is on top after a turn to the right. */
+export function turnCrop(crop: Crop, n: number): Crop {
+  let { x, y, width, height } = crop;
+  for (let i = 0; i < n; i++) [x, y, width, height] = [Math.max(0, 1 - y - height), x, height, width];
+  return { x, y, width, height };
 }
 
 const cross = ([a, b, c]: Three, [d, e, f]: Three): Three => [b * f - c * e, c * d - a * f, a * e - b * d];
@@ -123,4 +130,25 @@ export function flatten(photo: Pixels, corners: Corners, { width, height }: Size
     }
   }
   return { width, height, data: out };
+}
+
+/** How long the whole page has to be, so that a part of it is as sharp as a page of its own. It never gets more dots than the photo has, or than one canvas holds. */
+export function mostFor(crop: Crop, corners: Corners, photo: Size, most: number, canvas: number): number {
+  const { width, height } = pageSize(corners, photo, Infinity).pixels;
+  const long = Math.max(width, height);
+  return Math.min((most * long) / Math.max(crop.width * width, crop.height * height, 1), long * Math.min(1, Math.sqrt(canvas / (width * height))));
+}
+
+/** Keeps one part of a flat page. Like a photo, it becomes as tall as A4 on its long side, so that it does not get lost beside other pages. */
+export function cropped({ width, height, data }: Pixels, crop: Crop): { page: Pixels; points: Size } {
+  const [left, top] = [Math.min(Math.round(crop.x * width), width - 1), Math.min(Math.round(crop.y * height), height - 1)];
+  const [right, bottom] = [Math.min(Math.max(Math.round((crop.x + crop.width) * width), left + 1), width), Math.min(Math.max(Math.round((crop.y + crop.height) * height), top + 1), height)];
+  const size = { width: right - left, height: bottom - top };
+  const out = new Uint8ClampedArray(size.width * size.height * 4);
+  for (let y = 0; y < size.height; y++) {
+    const from = ((top + y) * width + left) * 4;
+    out.set(data.subarray(from, from + size.width * 4), y * size.width * 4);
+  }
+  const by = LONG_SIDE / Math.max(size.width, size.height);
+  return { page: { ...size, data: out }, points: { width: size.width * by, height: size.height * by } };
 }

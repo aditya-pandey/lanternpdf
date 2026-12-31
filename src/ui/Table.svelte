@@ -145,7 +145,8 @@
     // On a phone the ticket has to close first.
     await tick();
     const cells = plan.cells.filter((c) => ids.includes(c.item.id));
-    if (cells[0] && !cells.some((c) => inSight(c.y, c.height, BELOW))) reveal(cells[0].y, cells[0].height);
+    // The bar for lifted pages comes up over the lower end, and half a page behind it is not seen.
+    if (cells[0] && !cells.some((c) => c.y >= view.scrollTop && c.y + c.height + BELOW <= view.scrollTop + view.clientHeight)) reveal(cells[0].y, cells[0].height);
   }
 
   async function show(id: Id | null, follow = true) {

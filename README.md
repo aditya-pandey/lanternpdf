@@ -16,6 +16,8 @@ Read a PDF, change its words, or put the pages of many PDFs and photos in order,
 - **Remove a watermark** from every page at once
 - **Highlight** words and write notes
 - **Merge, reorder, split and turn** pages from many files
+- **Make a new PDF** from just the pages you pick, by pressing them or typing their numbers, such as 3, 17, 40-42
+- **Crop** photos and scans
 - **Scan** paper with the phone's camera, or from photos
 - **Black out** what is private. What lies under a box stays out of the new file, and that is checked before it is saved
 - **Fit a size**: 200 KB, 2 MB or a limit of your own

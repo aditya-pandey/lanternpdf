@@ -1,5 +1,5 @@
 /** Keeps the table between visits, on this device only, until it is cleared. */
-import { broughtBy, type Corners, type Id, type Look, type Recipe } from './recipe.ts';
+import { broughtBy, type Corners, type Crop, type Id, type Look, type Recipe } from './recipe.ts';
 
 const NAME = 'lantern-pdf';
 let database: Promise<IDBDatabase> | undefined;
@@ -135,6 +135,7 @@ export interface Draft {
   photo: Blob;
   corners: Corners;
   look: Look;
+  crop?: Crop | null;
   /** How many pages were accepted before it. */
   nth: number;
 }

@@ -11,6 +11,7 @@ import { edits, editsFonts, editsFree, editsOut, editsTouch, water, waterTouch }
 import { again, againTouch, developers, outside } from './walk-home.mjs';
 import { readerTools, readerToolsTouch } from './walk-reader.mjs';
 import { locked, reads, readsBusy, readsRough, readsTouch } from './walk-reads.mjs';
+import { crops, cropsTouch, numbers, numbersTouch, picks, picksTouch } from './walk-pick.mjs';
 import { scan, scanRough, scanTouch } from './walk-scan.mjs';
 
 const port = Number(process.env.WALK_PORT ?? 4198);
@@ -832,7 +833,7 @@ async function plain({ context, page, problems }) {
   await page.setViewportSize({ width: 375, height: 667 });
   for (let i = 0; i < 4; i++) await choose(page, 'Add files', ['Invoice 0419.pdf']);
   await cell(page, 'A1').tap();
-  await page.getByRole('button', { name: 'Copy' }).tap();
+  await page.getByRole('button', { name: 'Duplicate' }).tap();
   await page.getByRole('button', { name: 'Job ticket' }).tap();
   const box = (locator) => locator.boundingBox();
   const header = await box(page.locator('header'));
@@ -849,7 +850,7 @@ async function plain({ context, page, problems }) {
   assert.ok((await box(page.locator('.hand'))).y >= header.y + header.height, 'also with both rows of buttons');
   await page.getByRole('button', { name: 'Close ticket' }).tap();
   await page.setViewportSize({ width: 320, height: 568 });
-  assert.ok((await box(page.locator('.hand'))).height <= 132, 'two rows are enough on the narrowest phone');
+  assert.ok((await box(page.locator('.hand'))).height <= 140, 'two rows are enough on the narrowest phone');
   await page.getByRole('button', { name: 'Put back' }).tap();
   await page.setViewportSize({ width: 375, height: 667 });
   step('small phone: the open ticket leaves the header and the lifted bar alone');
@@ -1009,7 +1010,7 @@ async function loupe({ context, page, problems }) {
   await settled(page, 'A1 A2 A3 A4 A5 A6 A7 A8 A9 B1 B2 B3');
   assert.match(await cell(page, 'A2').getAttribute('aria-label'), /1 black-out\b/);
   await cell(page, 'A2').click();
-  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
   assert.match(await page.locator('aside').textContent(), /3 pages blacked out/, 'a copy keeps its boxes');
   assert.doesNotMatch(await page.locator('aside').textContent(), /not every copy/);
   await page.keyboard.press('ControlOrMeta+z');
@@ -1203,9 +1204,12 @@ async function boxesTouch({ context, page, problems }) {
   await choose(page, 'Choose files', ['Lease agreement.pdf']);
   await settled(page, 'A1 A2 A3 A4 A5 A6 A7 A8 A9');
   await cell(page, 'A2').tap();
+  await page.evaluate(() => { window.widths = new Set(); const look = () => { if (!window.widths) return; const s = document.querySelector('.loupe .sheet'); if (s) window.widths.add(Math.round(s.getBoundingClientRect().width)); requestAnimationFrame(look); }; look(); });
   await page.locator('.hand').getByRole('button', { name: 'Black out' }).tap();
   const close = page.locator('.loupe');
   await close.locator('canvas.drawn').waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => { const { size } = window.widths; window.widths = null; return size; }), 1, 'the page has its size from the first moment');
   const at = async (x, y) => { const b = await close.locator('.sheet').boundingBox(); return [b.x + b.width * x, b.y + y]; };
   await part('two taps for each of three close lines', async () => {
     for (const y of [150, 168, 186]) {
@@ -1626,7 +1630,7 @@ async function sure({ context, page, problems }) {
   await fresh('Lease agreement.pdf');
   await cell(page, 'A2').focus();
   await keys(page, 'm', 'End');
-  await page.getByRole('button', { name: 'Copy', exact: true }).focus();
+  await page.getByRole('button', { name: 'Duplicate', exact: true }).focus();
   await keys(page, 'Enter');
   await cell(page, 'A5').focus();
   await keys(page, 'Enter');
@@ -1813,8 +1817,10 @@ async function home({ context, page, problems }) {
     await page.locator('.view').evaluate((v) => v.scrollTo(0, 0));
     await cell(page, 'A1').focus();
     await keys(page, ' ');
-    const strip = await page.locator('.hand div').boundingBox();
+    const row = await page.locator('.hand div').boundingBox();
     for (const button of await page.locator('.hand button').all()) {
+      // What makes a new PDF stands beside the row, or above it.
+      const strip = await button.evaluate((b) => b.matches('.new')) ? await page.locator('.hand').boundingBox() : row;
       const b = await button.boundingBox();
       assert.ok(b.width >= 44 && b.height >= 44 && b.x >= strip.x - 1 && b.x + b.width <= strip.x + strip.width + 1, `${await button.textContent()} is whole at ${width} x ${height}`);
     }
@@ -2124,7 +2130,7 @@ try {
   const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 };
   const wide = { viewport: { width: 1280, height: 900 } };
   const only = process.argv.slice(2);
-  const walks = [[home, wide], [homeTouch, phone], [again, wide], [againTouch, phone], [arrive, wide], [heed, wide], [heedTouch, phone], [desk, { viewport: { width: 1280, height: 1000 } }], [touch, phone], [rough, wide], [kept, wide], [careful, wide], [far, phone], [calm, wide], [heard, wide], [steady, wide], [plain, phone], [loupe, wide], [loupeTouch, phone], [boxes, wide], [boxesTouch, phone], [photo, wide], [sizes, wide], [sizesTouch, phone], [halves, wide], [sure, wide], [reads, wide], [readsRough, wide], [readsBusy, wide], [readsTouch, phone], [locked, wide], [readerTools, wide], [readerToolsTouch, phone], [edits, wide], [editsFonts, wide], [editsOut, wide], [editsTouch, phone], [water, wide], [waterTouch, phone], [scan, wide], [scanRough, wide], [scanTouch, phone], [big, wide]];
+  const walks = [[home, wide], [homeTouch, phone], [again, wide], [againTouch, phone], [arrive, wide], [heed, wide], [heedTouch, phone], [desk, { viewport: { width: 1280, height: 1000 } }], [touch, phone], [rough, wide], [kept, wide], [careful, wide], [far, phone], [calm, wide], [heard, wide], [steady, wide], [plain, phone], [loupe, wide], [loupeTouch, phone], [boxes, wide], [boxesTouch, phone], [photo, wide], [sizes, wide], [sizesTouch, phone], [halves, wide], [sure, wide], [reads, wide], [readsRough, wide], [readsBusy, wide], [readsTouch, phone], [locked, wide], [readerTools, wide], [readerToolsTouch, phone], [edits, wide], [editsFonts, wide], [editsOut, wide], [editsTouch, phone], [water, wide], [waterTouch, phone], [scan, wide], [scanRough, wide], [scanTouch, phone], [crops, wide], [cropsTouch, phone], [picks, wide], [picksTouch, phone], [numbers, wide], [numbersTouch, phone], [big, wide]];
   const tools = { out, choose, step, said, active, settled, order, cell, exported, alert };
   // These need the web, so they go before the server does.
   if (!only.length || only.includes('outside'))
@@ -2150,7 +2156,10 @@ try {
   };
   // Some at a time. With all at once the computer is so busy that they wait too long.
   const go = async (some) => { const waiting = [...some]; await Promise.all(Array.from({ length: 5 }, async () => { for (let next = waiting.shift(); next; next = waiting.shift()) await one(next); })); };
-  await go(chosen.filter(({ walk }) => walk !== big));
+  // Cropping is as heavy as scanning. Beside each other they wait for the computer until they give up.
+  const later = [crops, cropsTouch, picks, picksTouch, numbers, numbersTouch];
+  await go(chosen.filter(({ walk }) => walk !== big && !later.includes(walk)));
+  await go(chosen.filter(({ walk }) => later.includes(walk)));
   // Alone, because it measures time.
   await go(chosen.filter(({ walk }) => walk === big));
   if (made) {

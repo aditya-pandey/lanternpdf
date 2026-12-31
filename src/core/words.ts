@@ -1,4 +1,5 @@
 /** Says what is on the table in plain words. */
+import { inRuns } from './pick.ts';
 import { files, isBlackedOut, letter, numberOf, willScrub, type Facts, type PageItem, type Source, type Table } from './recipe.ts';
 
 export const count = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
@@ -183,6 +184,16 @@ export function fileNames(table: Table): string[] {
   const apart = isBlackedOut(table) ? ' blacked out' : first?.first ? '' : ' edited';
   const whole = several > 1 ? `${base} and ${several - 1} more` : `${base}${apart}`;
   return outputs.length === 1 ? [`${whole}.pdf`] : outputs.map((_, i) => `${whole} ${String(i + 1).padStart(String(outputs.length).length, '0')}.pdf`);
+}
+
+/** For a new PDF of some pages: it says which, as long as that is short. `table` holds only those. */
+export function partName(table: Table): string {
+  const pages = table.items.filter((i): i is PageItem => i.kind === 'page');
+  const from = new Map(table.sources.map((s) => [s.id, s]));
+  if (new Set(pages.map((p) => from.get(p.source)!.place)).size > 1) return fileNames(table)[0]!;
+  const which = inRuns(pages.map(({ source, index }) => numberOf(from.get(source)!, index)));
+  const black = isBlackedOut(table) ? ' blacked out' : '';
+  return fileNames(table)[0]!.replace(/(?: edited| blacked out)?\.pdf$/, ` ${which.length > 30 ? count(pages.length, 'page') : `page${pages.length > 1 ? 's' : ''} ${which}`}${black}.pdf`);
 }
 
 /** How a finished file came out next to the size it was meant to have. */

@@ -17,7 +17,7 @@
   import { ASIDE, dart, still } from './motion.ts';
   import Slider from './Slider.svelte';
 
-  let { desk, book, notices, onarrange }: { desk: Desk; book: Book; notices: Snippet; onarrange: () => void } = $props();
+  let { desk, book, notices, onarrange }: { desk: Desk; book: Book; notices: Snippet; onarrange: (choosing?: boolean) => void } = $props();
 
   let scroll: HTMLDivElement;
   let long: HTMLDivElement;
@@ -918,7 +918,7 @@
       {#if desk.host.send}<button class="button" aria-label="Share" title="Share" onclick={send}><Icon name="share" /></button>
       {:else}<button class="button" aria-label="Download" title="Download" onclick={download}><Icon name="down" /></button>{/if}
     {/if}
-    {#if !narrow}<button class="button arrange" title="Reorder, merge, black out and export" aria-busy={desk.arranging} onclick={onarrange}><Icon name="order" />Arrange</button>{/if}
+    {#if !narrow}<button class="button arrange" title="Reorder, merge, black out and export" aria-busy={desk.arranging} onclick={() => onarrange()}><Icon name="order" />Arrange</button>{/if}
     <button class="button opens" aria-label="More" title="More" aria-expanded={open === 'more'} onclick={(e) => toggleMenu('more', e)}><Icon name="dots" /></button>
     <!-- Back to the table under it. Without one, the way back is home. -->
     {#if book.file && desk.pageItems.length && !desk.atHome}<button class="button" aria-label="Close" title="Close" onclick={() => desk.stopReading()}><Icon name="shut" /></button>{/if}
@@ -930,8 +930,9 @@
       {:else}
         {#if narrow}
           {#if book.file && !pen?.on}<button onclick={does(edit)}><Icon name="type" />Edit text</button>{/if}
-          <button class="arrange" onclick={does(onarrange)}><Icon name="order" />Arrange pages</button>
+          <button class="arrange" onclick={does(() => onarrange())}><Icon name="order" />Arrange pages</button>
         {/if}
+        <button onclick={does(() => onarrange(true))}><Icon name="out" />New PDF from some pages</button>
         {#if book.file}<button onclick={does(() => edit('marks'))}><Icon name="water" />Remove watermark</button>{/if}
         {#if edited}<button onclick={does(() => pen!.restore())}><Icon name="undo" />Back to the original</button>{/if}
         {#if book.file}<button onclick={does(download)}><Icon name="down" />Download</button>{/if}

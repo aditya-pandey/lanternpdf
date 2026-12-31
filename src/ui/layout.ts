@@ -7,7 +7,7 @@ const ROW_SPACE = 22;
 export const CUT = 48;
 const NARROWEST = 48;
 /** Kept free under a page that is brought into view, because the lifted bar lies there. */
-export const BELOW = 132;
+export const BELOW = 156;
 const TARGET = 44;
 
 export interface Cell {

@@ -10,6 +10,7 @@ Researched on 2026-12-25 from pricing pages, licence files and source code. Noth
 |---|---|---|
 | Reading: search, contents, copy, links, dark pages, back to where you stopped, locked files with their password | Not researched | Built. Scans have no words to search or copy until OCR. No highlights, notes, printing or two pages side by side yet |
 | Edit text in place, in its own font | Adobe Pro, PDF Expert, Foxit | Built. A longer text stays on its line. No new text on an empty place yet, and no scripts whose letters join |
+| New PDF from some pages, pressed or typed as numbers; crop photos and scans | Not researched | Built. The crop really leaves out what is outside the frame |
 | Remove watermarks | Not researched | Built. Not where it is part of a scanned picture |
 | Scanning: photos of paper become flat, evenly lit pages, in colour, grey or black and white | Not researched | Built. On Android it uses the phone's camera app. HEIC only where the browser reads it, which the Mac app and the Android app do. No live camera view, no curved pages, and no words to search until OCR |
 | Target size (200 KB, 2 MB, custom) | Smallpdf, PDF Expert, Foxit | Built. Only pictures get softer. Text, drawings, stencils, pictures that are partly hidden by a mask and inline pictures stay as they are. Black and white scans hardly get smaller yet |
@@ -35,7 +36,7 @@ The paid features that people use most, without novelty. The order is a judgemen
 | Signature, highlights, notes, shapes | `signature_pad`, `perfect-freehand`, PDFium | A picture of a signature is not a digital signature |
 | Fill forms, flatten | PDFium | Dynamic XFA forms do not work |
 | Password lock and unlock | see "Prove first" | "No printing" is only a request |
-| Crop, page numbers, watermark, headers, Bates numbers | one stamping tool, pdf-lib | A plain crop only hides; offer to remove what is outside |
+| Crop for PDF pages (photos and scans have it), page numbers, watermark, headers, Bates numbers | one stamping tool, pdf-lib | A plain crop only hides; offer to remove what is outside |
 
 ### 3. Power tools
 | Feature | How | Limits to state in the app |

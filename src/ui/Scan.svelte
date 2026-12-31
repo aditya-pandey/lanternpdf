@@ -3,6 +3,7 @@
   import type { Look } from '../core/recipe.ts';
   import { count } from '../core/words.ts';
   import Corners from './Corners.svelte';
+  import Crop from './Crop.svelte';
   import type { Desk } from './desk.svelte.ts';
   import Icon from './Icon.svelte';
   import type { Sitting } from './scan.svelte.ts';
@@ -42,6 +43,7 @@
     else if (event.key !== 'Escape') return false;
     else if (sitting.leaving) sitting.stay();
     else if (hand && sitting.step === 'look') sitting.back();
+    else if (hand && sitting.step === 'crop' && !sitting.direct) sitting.framed(false);
     else sitting.leave();
     return true;
   }
@@ -49,21 +51,24 @@
 
 <main class="scan" aria-labelledby="scan">
   <header>
-    <h1 id="scan">{sitting.once ? 'Lay flat' : 'Scan'}</h1>
-    <p>{#if sitting.of > 1 && (hand || sitting.reading)}Photo {sitting.nth} of {sitting.of}{:else if sitting.laid}{count(sitting.laid, 'page')} added{/if}</p>
+    <h1 id="scan">{hand && sitting.step === 'crop' ? 'Crop' : sitting.once ? 'Lay flat' : 'Scan'}</h1>
+    <p>{#if sitting.of > 1 && (hand || sitting.reading)}{sitting.once ? 'Picture' : 'Photo'} {sitting.nth} of {sitting.of}{:else if sitting.laid}{count(sitting.laid, 'page')} added{/if}</p>
     <button class="button" aria-disabled={sitting.finishing} onclick={() => sitting.leave()}><Icon name="shut" />Close</button>
   </header>
 
   <div class="stage" bind:clientWidth={wide} bind:clientHeight={tall}>
     {#if hand && sitting.step === 'corners'}
       <Corners picture={hand.picture} size={hand.size} corners={hand.corners} turned={hand.turned} onmove={(corners) => sitting.move(corners)} onsay={(text) => (desk.said = text)} onkeys={(now) => (keys = now)} />
+    {:else if hand && sitting.step === 'crop' && face}
+      <Crop picture={face} crop={hand.crop} onframe={(crop) => sitting.keepOnly(crop)} onsay={(text) => (desk.said = text)} onkeys={(now) => (keys = now)} />
+      {#if sitting.finishing}<p class="busy over" role="status">Cropping</p>{/if}
     {:else if hand}
       {#if face}
         <canvas class="page" bind:this={canvas} style:width="{face.width * fits}px" style:height="{face.height * fits}px">The page laid flat</canvas>
       {/if}
-      {#if sitting.drawing || sitting.finishing}<p class="busy" role="status">{sitting.finishing ? 'Adding it' : face ? 'Drawing' : 'Laying it flat'}</p>{/if}
+      {#if sitting.drawing || sitting.finishing}<p class="busy" role="status">{sitting.finishing ? 'Adding it' : face ? 'Drawing' : sitting.step === 'crop' ? 'Opening it' : 'Laying it flat'}</p>{/if}
     {:else if sitting.reading || sitting.finishing}
-      <p class="busy" role="status">{sitting.reading ? 'Looking for the paper' : 'Adding it'}</p>
+      <p class="busy" role="status">{!sitting.reading ? 'Adding it' : sitting.around.among ? 'Opening it' : 'Looking for the paper'}</p>
     {:else}
       <div class="empty">
         <svg viewBox="-16 -16 118 152" aria-hidden="true">
@@ -108,24 +113,47 @@
         <span class="gap"></span>
         <button class="button act" aria-disabled={!sitting.usable} {@attach first} onclick={() => sitting.straighten()}>Straighten</button>
       </div>
+    {:else if hand && sitting.step === 'crop'}
+      <p>{keys ? 'Arrow keys move this part of the frame. Shift moves it faster.' : 'Drag the frame to what you want to keep.'}{#if sitting.around.copies}{' '}{sitting.around.copies > 1 ? `Its ${sitting.around.copies} copies are` : 'Its copy is'} cropped too.{/if}</p>
+      <div class="row many">
+        <div class="tools">
+          {#if sitting.direct}<button class="button plain" onclick={() => sitting.back()}><Icon name="corners" />Straighten</button>{/if}
+          <button class="button plain" aria-label="Turn right" onclick={() => sitting.turn()}><Icon name="right" />Turn</button>
+          <button class="button plain" aria-disabled={!hand.crop} onclick={() => sitting.keepOnly(null)}>Keep all</button>
+        </div>
+        <span class="gap"></span>
+        <div class="tools">
+          {#if sitting.direct}
+            <button class="button act" {@attach first} aria-disabled={sitting.finishing} onclick={() => void sitting.finish()}>{sitting.nth < sitting.of ? 'Next picture' : 'Done'}</button>
+          {:else}
+            <button class="button plain" onclick={() => sitting.framed(false)}>Cancel</button>
+            <button class="button act" {@attach first} onclick={() => sitting.framed()}>Crop</button>
+          {/if}
+        </div>
+      </div>
     {:else if hand}
       <div class="looks" role="radiogroup" aria-label="Look">
         {#each LOOKS as [look, name, spoken] (look)}
           <label class={{ on: hand.look === look }}><input type="radio" name="look" checked={hand.look === look} aria-label={spoken} onchange={() => sitting.choose(look)} /><span>{name}</span></label>
         {/each}
       </div>
-      <div class="row">
-        <button class="button plain" aria-label="Back to the corners" onclick={() => sitting.back()}><Icon name="corners" />Corners</button>
-        <button class="button plain" aria-label="Turn right" onclick={() => sitting.turn()}><Icon name="right" />Turn</button>
+      <div class="row many">
+        <div class="tools">
+          <button class="button plain" aria-label="Back to the corners" onclick={() => sitting.back()}><Icon name="corners" />Corners</button>
+          <button class="button plain" aria-label="Turn right" onclick={() => sitting.turn()}><Icon name="right" />Turn</button>
+          <button class="button plain" onclick={() => sitting.frame()}><Icon name="crop" />Crop</button>
+        </div>
         <span class="gap"></span>
+        <div class="tools">
         {#if sitting.once}
-          <button class="button act" {@attach first} aria-disabled={sitting.finishing} onclick={() => void sitting.finish()}>Done</button>
+          <button class="button act" {@attach first} aria-disabled={sitting.finishing} onclick={() => void sitting.finish()}>{sitting.nth < sitting.of ? 'Next picture' : 'Done'}</button>
         {:else if sitting.more}
           <button class="button act" {@attach first} onclick={() => sitting.next()}>Next photo</button>
         {:else}
           <button class="button plain" aria-disabled={sitting.finishing} onclick={() => sitting.next()}>Next page</button>
           <button class="button act" {@attach first} aria-disabled={sitting.finishing} onclick={() => void sitting.finish()}>Done</button>
         {/if}
+        </div>
       </div>
     {/if}
   </footer>
@@ -179,7 +207,12 @@
     border-radius: var(--corner);
     font-weight: 600;
   }
-  .page ~ .busy {
+  .tools {
+    display: flex;
+    gap: 8px;
+  }
+  .page ~ .busy,
+  .over {
     position: absolute;
     bottom: 28px;
   }
@@ -341,8 +374,24 @@
       padding: 0 18px;
     }
   }
+  /* Two rows on a phone held upright: what changes the page, then what goes on. */
+  @media (max-width: 560px) and (min-height: 481px) {
+    .many {
+      flex-wrap: wrap;
+    }
+    .many .gap {
+      display: none;
+    }
+    .many .tools {
+      width: 100%;
+    }
+    .many .button {
+      flex: 1;
+    }
+  }
   @media (max-width: 370px) {
-    .row {
+    .row,
+    .tools {
       gap: 5px;
     }
     .row .button.button {
@@ -384,7 +433,12 @@
     }
   }
   @media (max-height: 480px) and (max-width: 640px) {
-    .row {
+    footer {
+      flex-wrap: wrap;
+      gap: 4px 12px;
+    }
+    .row,
+    .tools {
       gap: 5px;
     }
     .row .button.button {

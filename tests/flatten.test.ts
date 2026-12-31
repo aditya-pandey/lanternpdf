@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Corners } from '../src/core/recipe.ts';
-import { flatten, fromSquare, pageSize, quartersOf, quarterTurns, shapeOf, usable, WHOLE } from '../src/engine/flatten.ts';
+import { cropped, flatten, fromSquare, mostFor, pageSize, quartersOf, quarterTurns, shapeOf, turnCrop, usable, WHOLE } from '../src/engine/flatten.ts';
 import type { Pixels, Size } from '../src/engine/pdfium.ts';
 
 const photo = { width: 3024, height: 4032 };
@@ -144,4 +144,34 @@ it('tells how far a page was turned from where its corners lie, also when they a
   for (const corners of [WHOLE, paper]) for (const n of [0, 1, 2, 3]) expect(quartersOf(quarterTurns(corners, n))).toBe(n);
   expect(quarterTurns(WHOLE, 1)).toEqual([WHOLE[3], WHOLE[0], WHOLE[1], WHOLE[2]]);
   expect(quarterTurns(quarterTurns(paper, 3), 1)).toEqual(paper);
+});
+
+describe('the part that is kept', () => {
+  const page: Pixels = { width: 8, height: 4, data: Uint8ClampedArray.from({ length: 128 }, (_, i) => i >> 2) };
+  const dots = ({ data }: Pixels) => [...data].filter((_, i) => i % 4 === 0);
+  it('holds exactly the dots inside the frame, on a page as tall as A4', () => {
+    const { page: part, points } = cropped(page, { x: 0.25, y: 0.5, width: 0.5, height: 0.5 });
+    expect([part.width, part.height, dots(part)]).toEqual([4, 2, [18, 19, 20, 21, 26, 27, 28, 29]]);
+    expect(points).toEqual({ width: 842, height: 421 });
+  });
+  it('is never less than one dot, and never reaches over the edge', () => {
+    expect(dots(cropped(page, { x: 1, y: 1, width: 0, height: 0 }).page)).toEqual([31]);
+    expect(cropped(page, { x: 0.9, y: 0, width: 0.5, height: 1 }).page.width).toBe(1);
+  });
+  it('is as sharp as the photo is there, also when the picture is very long', () => {
+    const [long, crop] = [{ width: 1000, height: 10000 }, { x: 0, y: 0.4, width: 1, height: 0.1 }];
+    expect(pageSize(whole, long, mostFor(crop, whole, long, 3508, 16_000_000)).pixels).toEqual(long);
+    // An even smaller part of a photo that fills the canvas gets no more dots than there are.
+    expect(mostFor({ x: 0, y: 0, width: 0.1, height: 0.1 }, whole, photo, 3508, 16_000_000)).toBe(4032);
+    // And no page is made larger than a canvas may be.
+    const { width, height } = pageSize(whole, long, mostFor(crop, whole, long, 3508, 4_000_000)).pixels;
+    expect(width * height).toBeLessThan(4_010_000);
+    // The part itself stays within the size of a finished page.
+    expect(mostFor({ x: 0, y: 0, width: 1, height: 0.9 }, whole, photo, 3508, 16_000_000) * 0.9).toBeCloseTo(3508);
+  });
+  it('turns with the page, and four turns bring it back', () => {
+    const part = { x: 0, y: 0, width: 0.5, height: 0.25 };
+    expect(turnCrop(part, 1)).toEqual({ x: 0.75, y: 0, width: 0.25, height: 0.5 });
+    expect(turnCrop(part, 4)).toEqual(part);
+  });
 });

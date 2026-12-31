@@ -6,6 +6,7 @@ Take a photo, set the corners, clean it up, and the scan lies on the table besid
 - **Scan** opens the phone's own camera, or lets people choose photos where there is none. More photos can be dropped in while scanning.
 - **Corners.** The app looks for the paper and marks its four corners. They can always be dragged, by mouse, finger or arrow keys. When the edges are not clear, the app says so and does not pretend.
 - **Clean-up.** The page is laid flat and lit evenly, in colour, grey or black and white, or left as photographed. It can be turned.
+- **Crop** lays a frame over the flat page, so that only a part of it is kept. It works for scans and for photos that were added as they are: right after adding them, one after the other, or later from the bar of a lifted page. The rest is not lost: open Crop again and the frame can be made larger.
 - **Next page** puts the page on the table and opens the camera again. The accepted photo is stored before that, with its corners and its look. If a phone closes the browser while its camera is open, that photo is back in the scanner next time. Only the picture just being taken is lost, because the browser never got it.
 - A scanned page is an ordinary page: turn, move, black out, read, export to a size.
 - **Adjust** in the close-up opens the corners again, for scans and for photos that were added as they are. It is one step of undo.
@@ -15,13 +16,13 @@ Take a photo, set the corners, clean it up, and the scan lies on the table besid
 ## Rules
 1. The recipe stays the only record of pages. Until its page is made, an accepted photo is stored beside the recipe as a draft (`keepDraft`), and it goes only once the table is really stored with the page. On a device with no room for the page it stays. The photo in the hand is not stored, like a half-drawn box.
 2. The photo itself is kept on this device with the table, so the page can be made again. It never reaches an export: that holds only the finished page. What lay around the paper and the camera's location stay out.
-3. A page with a black box cannot be adjusted, and neither can its copies. The box would no longer lie over what it covers. Take it off first.
+3. A page with a black box cannot be adjusted or cropped, and neither can its copies. The box would no longer lie over what it covers. Take it off first.
 4. No new library, no trained model, no network.
 
 ## In the recipe
-A scanned page is a source of its own with one page and `scan`: which photo, which corners, which look. Pages of one sitting share their letter and count on (`first`), so they read B 1, B 2, B 3. One growing file was the first idea, but undo keeps every version, and twenty pages would have taken 200 MB.
+A scanned page is a source of its own with one page and `scan`: which photo, which corners, which look, and which part of the flat page (`crop`, missing when all of it was kept). The corners are not moved for a crop, or nobody could open it wider again. New corners let go of the crop, because it lay on another page. An export holds only the part inside the frame. Pages of one sitting share their letter and count on (`first`), so they read B 1, B 2, B 3. One growing file was the first idea, but undo keeps every version, and twenty pages would have taken 200 MB.
 
-`{ do: 'scan' }` puts a page that was made anew in the place of the old one, on every copy. Undo brings the old one back, because its file is still there. The scanner shows a page the way it lies on the table, so its turn moves into the page itself (`turned`), and a copy that was turned differently stays as it was.
+`{ do: 'scan' }` puts a page that was made anew in the place of the old one, on every copy. While a picture is cropped, the screen says that its copies are cropped too. Undo brings the old one back, because its file is still there. The scanner shows a page the way it lies on the table, so its turn moves into the page itself (`turned`), and a copy that was turned differently stays as it was.
 
 ## Parts
 | File | Job |
@@ -31,12 +32,12 @@ A scanned page is a source of its own with one page and `scan`: which photo, whi
 | `src/engine/clean.ts` | even light, white paper, grey, black and white. Pure |
 | `src/engine/fax.ts` | packs black and white the way fax machines do (CCITT Group 4). Pure |
 | `src/engine/sheet.ts` | writes a PDF of one page that is one picture. Pure |
-| `src/engine/scan.worker.ts` | `take`, `show` and `page`, in a worker of its own that has no PDF engine and is closed when scanning ends |
+| `src/engine/scan.worker.ts` | `take`, `seek`, `show` and `page`, in a worker of its own that has no PDF engine and is closed when scanning ends |
 | `src/engine/pages.worker.ts` | `photo`: gives back the photo of a page that was added as a file |
 | `src/core/session.ts` | `keepDraft`, `dropDraft` and `leftOver`: accepted photos whose page is not on the table yet |
 | `src/ui/scan.svelte.ts` | the sitting: photos that wait, the one in the hand, pages on their way |
-| `src/ui/Scan.svelte`, `Corners.svelte` | the screen |
-| `src/ui/desk.svelte.ts` | `scan`, `adjust`, and how a finished page is stored and put on the table |
+| `src/ui/Scan.svelte`, `Corners.svelte`, `Crop.svelte` | the screen |
+| `src/ui/desk.svelte.ts` | `scan`, `adjust`, `crop`, and how a finished page is stored and put on the table |
 | `src/host/*` | `photograph`: the camera or a choice of photos |
 
 ```ts

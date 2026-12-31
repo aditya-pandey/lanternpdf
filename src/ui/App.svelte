@@ -1,13 +1,15 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import type { Id } from '../core/recipe.ts';
+  import { count } from '../core/words.ts';
   import { isPhoto, type Arrived, type HostBridge } from '../host/bridge.ts';
   import { Desk } from './desk.svelte.ts';
   import Hand from './Hand.svelte';
   import Home from './Home.svelte';
   import Icon from './Icon.svelte';
   import Logo from './Logo.svelte';
-  import Loupe from './Loupe.svelte';
+  import type Loupe from './Loupe.svelte';
+  import Pick from './Pick.svelte';
   import Reader from './Reader.svelte';
   import type Scan from './Scan.svelte';
   import Switch from './Switch.svelte';
@@ -29,6 +31,12 @@
   const passwords = () => import('./Password.svelte').catch((error: unknown) => {
     desk.dropLocked();
     desk.problems = ['The window for the password could not be loaded. Check the connection and open the file again.'];
+    throw error;
+  });
+  /** What lies over the table when a page is looked at closely. It is fetched as soon as the app stands, so nobody waits for it. */
+  const up = () => import('./Loupe.svelte').catch((error: unknown) => {
+    desk.look(null);
+    desk.problems = ['The close-up could not be loaded. Check the connection and try again.'];
     throw error;
   });
   let ticket = $state<ReturnType<typeof Ticket>>();
@@ -53,6 +61,7 @@
     // A file that was opened from outside does not wait for the last table.
     await host.listen(take, (now) => (over = now));
     await started;
+    void import('./Loupe.svelte').catch(() => {});
   });
 
   /**
@@ -103,9 +112,34 @@
     await tick();
     table?.present(page);
   }
-  async function arrange() {
+  async function arrange(choosing = false) {
     const page = await desk.arrange();
-    if (page) await present(page);
+    if (!page) return;
+    await present(page);
+    // On a phone the keyboard would cover the pages, and many people come to tap them.
+    if (choosing) await choose(!matchMedia('(pointer: coarse)').matches);
+  }
+  /** Asks which pages, by their numbers or by pressing them. */
+  async function choose(typing = true) {
+    if (desk.looking) desk.look(null);
+    desk.placing = null;
+    desk.choosing = true;
+    await tick();
+    if (typing) document.querySelector<HTMLElement>('.pick input')?.focus();
+  }
+  async function picked(pages: Id[]) {
+    // While the field still has the keyboard, or the table would take it for its page.
+    desk.visit(pages[0]!);
+    await tick();
+    desk.lift(pages);
+    desk.choosing = false;
+    void table?.bring(pages);
+    await tick();
+    document.querySelector<HTMLElement>('.hand .new')?.focus();
+  }
+  function stopChoosing() {
+    desk.choosing = false;
+    void tick().then(() => table?.back());
   }
 
   /** The frame that a phone or a browser draws around the app takes the colour of the view inside it. */
@@ -125,10 +159,10 @@
     else if (desk.hand.size || closeUp || desk.changed) knows = true;
   });
 
-  /** Coming back from the loupe, the table shows the page that was under it. */
+  /** Coming back from the loupe, the table shows the page that was under it, unless page numbers are asked for. */
   let was = false;
   $effect(() => {
-    if (was && !closeUp) table?.back();
+    if (was && !closeUp && !untrack(() => desk.choosing)) table?.back();
     was = !!closeUp;
   });
 
@@ -205,8 +239,10 @@
     // The table already lies under the home screen while that goes away. Nothing may change there unseen.
     else if (document.querySelector('.home[inert]')) used = event.key !== 'Tab';
     else if (closeUp) used = event.key === 'Escape' || target === document.body || target.closest('.loupe') ? (loupe?.key(event) ?? false) : false;
+    else if (event.key === 'Escape' && desk.choosing) stopChoosing();
     // Plain keys act on pages, so they only count while the keyboard is on the table and not on some other button.
     else if (event.key !== 'Escape' && target !== document.body && (!target.closest('.view') || target.closest('.menu') || (target.closest('.cut') && !/^(Arrow|Home|End)/.test(event.key)))) used = false;
+    else if (letter === 'p' && desk.pageItems.length) void choose();
     else used = table?.key(event) ?? false;
     if (used) event.preventDefault();
   }
@@ -249,7 +285,9 @@
   <div class="middle" role={home || covered ? undefined : 'main'} inert={covered} bind:clientWidth={room}>
     {#if !empty}
       <div class="under" inert={!!closeUp}><Table bind:this={table} {desk} {zoom} {narrow} /></div>
-      {#if closeUp}<Loupe bind:this={loupe} {desk} page={closeUp} {narrow} />{:else if desk.hand.size}<Hand {desk} narrow={room < 740} />{:else if !knows && desk.pageItems.length}
+      {#if closeUp}{#await up() then { default: Loupe }}{#if closeUp}<Loupe bind:this={loupe} {desk} page={closeUp} {narrow} />{/if}{/await}{:else if desk.choosing}<Pick {desk} {narrow} onpicked={picked} onclose={stopChoosing} />{:else if desk.hand.size}<Hand {desk} narrow={room < 860} />{:else if desk.fresh.length}
+        <div class="tip offer"><span>{desk.fresh.length > 1 ? `${count(desk.fresh.length, 'picture')} added` : 'Picture added'}</span><button class="button act" onclick={() => desk.crop(desk.fresh)}><Icon name="crop" />{desk.fresh.length > 1 ? 'Crop them' : 'Crop it'}</button><button class="button" aria-label="Not now" onclick={() => (desk.fresh = [])}><Icon name="shut" /></button></div>
+      {:else if !knows && desk.pageItems.length}
         <p class="tip">{narrow ? 'Tap a page to turn, move, copy or black it out.' : 'Click a page to turn, move, copy or black it out. Click between two pages to cut or add.'}</p>
       {/if}
     {/if}
@@ -257,12 +295,12 @@
     {#if !covered}{@render notices()}{/if}
   </div>
 
-  {#if !empty}<Ticket bind:this={ticket} {desk} onlift={(pages) => table?.bring(pages)} />{/if}
+  {#if !empty}<Ticket bind:this={ticket} {desk} onlift={(pages) => table?.bring(pages)} onpick={() => void choose()} />{/if}
   {#if desk.scanning}
     <div class="scanner" inert={!!desk.book}>{#await import('./Scan.svelte') then { default: Scan }}{#key desk.scanning}<Scan bind:this={scan} {desk} sitting={desk.scanning} {notices} />{/key}{:catch}<div class="problems" role="alert"><p>The scanner could not be loaded. Check your connection, then load this page again.</p><button class="button" onclick={() => (desk.scanning = null)}>Close</button></div>{/await}</div>
   {/if}
   {#if desk.book}
-    {#key desk.book}<Reader bind:this={reader} {desk} book={desk.book} {notices} onarrange={() => void arrange()} />{/key}
+    {#key desk.book}<Reader bind:this={reader} {desk} book={desk.book} {notices} onarrange={(choosing) => void arrange(choosing)} />{/key}
   {/if}
   {#if home}<Home {desk} />{/if}
   {#if desk.asking}{#await passwords() then { default: Password }}{#if desk.asking}<Password {desk} asking={desk.asking} />{/if}{/await}{/if}
@@ -370,6 +408,16 @@
     pointer-events: none;
     /* Keeps it apart from the pages under it. */
     outline: 2px solid var(--edge);
+  }
+  .offer {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 3px 3px 16px;
+    pointer-events: auto;
+  }
+  .offer span {
+    margin-right: 8px;
   }
   .opening,
   .problems {

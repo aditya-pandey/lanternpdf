@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { apply, emptyTable, type Op, type PageItem, type Scan, type Source } from '../src/core/recipe.ts';
-import { alsoPictures, changes, fileNames, filesOn, inUnits, limitName, losses, readSize, sentence, size, sizeNote, type Sized } from '../src/core/words.ts';
+import { apply, emptyTable, partOf, type Op, type PageItem, type Scan, type Source } from '../src/core/recipe.ts';
+import { alsoPictures, changes, fileNames, filesOn, inUnits, limitName, losses, partName, readSize, sentence, size, sizeNote, type Sized } from '../src/core/words.ts';
 
 const source: Source = {
   id: 'a', place: 0, name: 'Lease.pdf', bytes: 1, pages: [{ width: 1, height: 1 }, { width: 1, height: 1 }],
@@ -177,5 +177,27 @@ describe('scans', () => {
   });
   it('lie beside files whose pages are all gone', () => {
     expect(filesOn(run(add, scan(1), { do: 'remove', ids: ['p0', 'p1'] }))).toEqual([{ place: 0, name: 'Lease.pdf', pages: [] }, { place: 1, name: 'Scan 2026-12-26', pages: ['q11'] }]);
+  });
+});
+
+describe('a new PDF of some pages', () => {
+  const long: Source = { ...source, pages: Array.from({ length: 100 }, () => ({ width: 1, height: 1 })) };
+  const all = run({ do: 'add', sources: [long], pages: long.pages.map((_, i) => page(i)), before: null });
+  const named = (...numbers: number[]) => partName(partOf(all, new Set(numbers.map((n) => `p${n - 1}`))));
+  it('says which pages, as long as that is short', () => {
+    expect(named(7)).toBe('Lease page 7.pdf');
+    expect(named(3, 17, 40)).toBe('Lease pages 3, 17, 40.pdf');
+    expect(named(4, 5, 6, 9)).toBe('Lease pages 4-6, 9.pdf');
+    expect(named(...Array.from({ length: 20 }, (_, i) => i * 4 + 1))).toBe('Lease 20 pages.pdf');
+  });
+  it('says that something is blacked out, or that there are more files', () => {
+    const black = run(add, mark('p1'));
+    expect(partName(partOf(black, new Set(['p1'])))).toBe('Lease page 2 blacked out.pdf');
+    const two = run(add, { do: 'add', sources: [{ ...source, id: 'b', place: 1, name: 'Plan.pdf' }], pages: [{ ...page(0), id: 'q0', source: 'b' }], before: null });
+    expect(partName(partOf(two, new Set(['p0', 'q0'])))).toBe('Lease and 1 more.pdf');
+  });
+  it('is one file in the order of the table, whatever was cut', () => {
+    const cut = run(add, { do: 'cut', id: 'x', before: 'p1' }, { do: 'move', ids: ['p1'], before: 'p0' });
+    expect(partOf(cut, new Set(['p0', 'p1'])).items.map((i) => i.id)).toEqual(['p1', 'p0']);
   });
 });

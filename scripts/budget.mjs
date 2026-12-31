@@ -6,8 +6,8 @@ import { gzipSync } from 'node:zlib';
 let failed = false;
 const report = (ok, text) => { console.log(ok ? 'ok  ' : 'FAIL', text); failed ||= !ok; };
 
-// Web: everything a first visit needs to show the table. PDFium, the scanner, the export code and what changes text arrive later.
-const later = /pdfium|worker|browser-|^sw\.js|_headers|icon-|\.ttf$|^assets\/(Scan|Password|pen|free|engine|draft|shared)[-.]/;
+// Web: everything a first visit needs to show the table. PDFium, the scanner, the close-up, the export code and what changes text arrive later.
+const later = /pdfium|worker|browser-|^sw\.js|_headers|icon-|\.ttf$|^assets\/(Scan|Password|Loupe|pen|free|engine|draft|shared)[-.]/;
 const first = ['index.html', ...readdirSync('dist/assets').map((f) => `assets/${f}`)].filter((f) => !later.test(f));
 const web = first.reduce((sum, f) => sum + (f.endsWith('.woff2') ? statSync(`dist/${f}`).size : gzipSync(readFileSync(`dist/${f}`)).length), 0);
 report(web < 150_000, `first web load ${(web / 1000).toFixed(0)} KB of 150`);

@@ -1,12 +1,13 @@
 /** Joins the recipe to the workers, the host and the screen. The recipe stays the only record of the pages. */
 import { keepPlace, placeOf, printOf } from '../core/places.ts';
 import { forgetRecent, keepRecent, recentFile, recents, type Recent } from '../core/recent.ts';
-import { broughtBy, files, fromPhoto, History, letter, numberOf, withFacts, type Facts, type Id, type Job, type Mark, type Op, type PageItem, type Source, type Table } from '../core/recipe.ts';
+import { broughtBy, files, fromPhoto, History, letter, numberOf, partOf, withFacts, type Facts, type Id, type Job, type Mark, type Op, type PageItem, type Source, type Table } from '../core/recipe.ts';
 import * as session from '../core/session.ts';
-import { count, fileNames, filesOn, limitName, losses, sizeNote, type Sized } from '../core/words.ts';
+import { count, fileNames, filesOn, limitName, losses, partName, sizeNote, type Sized } from '../core/words.ts';
 import PagesWorkerFile from '../engine/pages.worker.ts?worker';
 import type { PagesWorker } from '../engine/pages.worker.ts';
 import { connect } from '../engine/rpc.ts';
+import { quartersOf } from '../engine/flatten.ts';
 import type { ScanWorker } from '../engine/scan.worker.ts';
 import ScanWorkerFile from '../engine/scan.worker.ts?worker';
 import ExportWorkerFile from '../export/export.worker.ts?worker';
@@ -102,6 +103,13 @@ export class Desk {
   private sharing = false;
   /** Goes up when the table is cleared, so files still opening know they are no longer wanted. */
   private round = 0;
+  /** The pages that go out on their own, while and after a new PDF is made of them. */
+  private part = $state.raw<ReadonlySet<Id> | null>(null);
+  get apart() {
+    return !!this.part;
+  }
+  /** Somebody came from reading to choose pages for a new PDF. */
+  choosing = $state(false);
   /** Files being opened, which the recipe does not mention yet. */
   private readonly arriving = new Set<Id>();
   /** Files this device had no room for. A recipe that needs one is not kept. */
@@ -215,6 +223,8 @@ export class Desk {
     if (next === this.history) return;
     if (this.stop) this.problems = [...this.problems, 'The pages changed, so the export was stopped.'];
     this.stop?.();
+    this.fresh = [];
+    this.choosing = false;
     const before = this.pageItems;
     // The chosen gap belongs to the item after it, wherever that goes.
     const after = this.placing === null ? null : (this.table.items[this.placing]?.id ?? 'end');
@@ -244,6 +254,14 @@ export class Desk {
     const wanted = new Set(ids);
     this.hand = new Set(this.pageItems.filter((p) => wanted.has(p.id)).map((p) => p.id));
     if (!this.hand.size) this.placing = null;
+    else this.choosing = false;
+    // Other pages in the hand make another file.
+    if (this.part && (this.part.size !== this.hand.size || [...this.part].some((id) => !this.hand.has(id)))) {
+      if (this.stop) this.problems = [...this.problems, 'Other pages are lifted now, so the export was stopped.'];
+      this.stop?.();
+      this.part = null;
+      this.work = { state: 'idle' };
+    }
   }
 
   private inUse(): Set<Id> {
@@ -336,6 +354,7 @@ export class Desk {
     const failed: string[] = [];
     const sources: Omit<Source, 'place'>[] = [];
     const pages: PageItem[] = [];
+    const pictures: Id[] = [];
     for (const [i, file] of arrived.entries()) {
       if (file.refused) {
         failed.push(`${file.name}: ${file.refused}`);
@@ -356,6 +375,7 @@ export class Desk {
         sources.push({ id, name: file.name, bytes: opened.pdf.size, pages: opened.pages, facts: opened.facts });
         if (!photo && !file.known) void this.remember(file.name, given, opened.pages.length);
         pages.push(...opened.pages.map((_, index): PageItem => ({ kind: 'page', id: newId('p'), source: id, index, turn: 0, marks: [] })));
+        if (photo) pictures.push(pages.at(-1)!.id);
       } catch (error) {
         const locked = (error as { reason?: string } | undefined)?.reason === 'password';
         failed.push(`${file.name}: ${locked ? LOCKED : why(error)}`);
@@ -377,6 +397,7 @@ export class Desk {
     const before = next.find((id) => this.table.items.some((i) => i.id === id)) ?? null;
     const known = new Set(losses(this.table).map((line) => line.text));
     this.do({ do: 'add', sources: sources.map((s, i) => ({ ...s, place: place + i })), pages, before });
+    this.fresh = pictures;
     for (const { id } of sources) this.arriving.delete(id);
     if (before && pages[0]) this.visit(pages[0].id);
     // The table is being read, and has more pages now.
@@ -660,8 +681,21 @@ export class Desk {
     return fromPhoto(this.sources.get(page.source)!);
   }
 
-  /** Opens the photo of a page in the scanner, to set its corners again. */
-  async adjust(id: Id): Promise<void> {
+  /** Pictures that were just added. The table offers to crop them, until something else is done. */
+  fresh = $state.raw<Id[]>([]);
+
+  /** Crops pictures on the table, one after the other. */
+  crop(ids: Id[], nth = 1): void {
+    // Copies share one picture, and it is cropped once.
+    if (nth === 1) ids = ids.filter((id, n) => { const of = (one: Id) => this.pageItems.find((p) => p.id === one)?.source; return ids.findIndex((one) => of(one) === of(id)) === n; });
+    this.putBack();
+    this.fresh = [];
+    const id = ids[nth - 1];
+    if (id) this.adjust(id, { nth, of: ids.length, next: () => this.crop(ids, nth + 1) });
+  }
+
+  /** Opens the photo of a page in the scanner, to set its corners again, or straight away to crop it. */
+  adjust(id: Id, cropping?: { nth: number; of: number; next(): void }): void {
     const page = this.pageItems.find((p) => p.id === id);
     const source = page && this.sources.get(page.source);
     if (!source || this.scanning || !fromPhoto(source)) return;
@@ -673,9 +707,12 @@ export class Desk {
     }
     const photo = source.scan?.photo ?? source.id;
     const { scan } = source;
+    // A picture that was only cropped has never been looked at as paper.
+    const flat = scan && !(scan.crop && scan.look === 'photo' && scan.corners.every(({ x, y }) => x % 1 === 0 && y % 1 === 0)) ? scan : undefined;
+    const copies = this.pageItems.filter((p) => p.source === source.id).length - 1;
     const lay = async (made: Made) => {
       await this.keepScan({ ...made, photo }, (anew) => ({ do: 'scan', old: source.id, turned: page.turn, source: { ...anew, name: source.name, place: source.place, first: source.first } }));
-      this.said = `${this.nameOf(this.pageItems.find((p) => p.id === id) ?? page)} is made anew. Undo brings the old one back.`;
+      this.said = `${this.nameOf(this.pageItems.find((p) => p.id === id) ?? page)}${copies ? ` and its ${copies > 1 ? `${copies} copies` : 'copy'} are` : ' is'} ${cropping ? 'cropped' : 'made anew'}. Undo brings the old one back.`;
     };
     // A photo that was added as a file is kept as a page of its own, and the photo of a scan as the camera wrote it.
     const read = async () => {
@@ -683,10 +720,14 @@ export class Desk {
       if (!kept) throw new Error('its photo is no longer on this device.');
       return (await kept.slice(0, 5).text()) === '%PDF-' ? this.pages.remote.photo(photo) : kept;
     };
-    this.sit({ once: true, lay, keep: () => '' }).take([{ name: source.name, read }], { corners: scan?.corners, look: scan?.look, turn: page.turn });
+    const before = cropping
+      ? { corners: scan?.corners, look: scan?.look ?? 'photo', crop: scan?.crop, direct: true, unsought: !flat, turn: page.turn }
+      : { corners: flat?.corners, look: flat?.look, crop: flat?.crop, turn: page.turn + (scan && !flat ? quartersOf(scan.corners) * 90 : 0) };
+    this.visit(id);
+    this.sit({ once: true, copies, among: cropping, lay, keep: () => '', next: cropping?.next }).take([{ name: source.name, read }], before);
   }
 
-  private sit(own: Pick<Around, 'once' | 'lay' | 'keep'>, already = 0): Sitting {
+  private sit({ next, ...own }: Pick<Around, 'once' | 'copies' | 'among' | 'lay' | 'keep'> & { next?(): void }, already = 0): Sitting {
     const around: Around = {
       ...own,
       hire: () => connect<ScanWorker>(new ScanWorkerFile()),
@@ -695,9 +736,11 @@ export class Desk {
       say: (text) => (this.said = text),
       fail: (text) => (this.problems = [...this.problems, text]),
       fixed: (start) => this.takeBack(start),
-      end: () => {
+      end: (on) => {
         this.takeBack(BACK);
-        if (this.scanning === sitting) this.scanning = null;
+        if (this.scanning !== sitting) return;
+        this.scanning = null;
+        if (on) next?.();
       },
     };
     const sitting = new Sitting(around, already);
@@ -717,7 +760,7 @@ export class Desk {
         const { pages, facts } = await this.pages.remote.open(id, pdf, false);
         this.pdfs.set(id, pdf);
         if (round !== this.round) throw new Error(NO_LONGER);
-        this.do(asOp({ id, bytes: pdf.size, pages, facts, scan: { photo, corners: made.corners, look: made.look } }));
+        this.do(asOp({ id, bytes: pdf.size, pages, facts, scan: { photo, corners: made.corners, look: made.look, ...(made.crop && { crop: made.crop }) } }));
       } catch (error) {
         brought.forEach((one) => this.discard(one));
         throw error;
@@ -954,8 +997,9 @@ export class Desk {
 
   // Export
 
-  async make(): Promise<void> {
-    const table = this.table;
+  /** Makes the files, or with `some` one new PDF of the lifted pages, which stay lifted. */
+  async make(some = false): Promise<void> {
+    const table = some ? partOf(this.table, this.hand) : this.table;
     const outputs = files(table);
     if (!outputs.length) return void (this.said = `No pages left.${this.canUndo ? ' Undo brings them back.' : ''}`);
     if (this.work.state === 'working') return;
@@ -967,11 +1011,14 @@ export class Desk {
       this.problems = [UNCLEAR];
       return;
     }
-    this.putBack();
+    this.choosing = false;
+    if (some) this.part = this.hand;
+    else this.putBack();
     this.problems = [];
-    const names = fileNames(table);
-    const requests = requestsFor(table);
-    const used = [...new Set(outputs.flat().map((p) => p.source))].map((id) => ({ id, pdf: this.pdfs.get(id)! }));
+    const names = some ? [partName(table)] : fileNames(table);
+    const requests = requestsFor(table, this.table);
+    // Also those whose black-outs have a say in what may go out here.
+    const used = [...new Set(requests.flatMap((r) => [...r.pages, ...r.elsewhere]).map((p) => p.source))].map((id) => ({ id, pdf: this.pdfs.get(id)! }));
     const of = outputs.flat().length;
 
     let stopped = false;
